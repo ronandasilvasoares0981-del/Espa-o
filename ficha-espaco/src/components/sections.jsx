@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { effectiveAttrs, effectiveBars, ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, LOCKED_LISTS, RANKS, adjustBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
+import { effectiveAttrs, effectiveBars, ATTRS, BAR_SPECIALS, CATEGORIES, LISTS, LOCKED_LISTS, RANKS, shownBars, stepBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
 import { QUICK_DICE, attrExpr, quickExpr } from '../lib/dice.js';
 import { LANGS } from '../lib/translit.js';
 import { canvasToBlob, downloadCanvas, printCanvas } from '../lib/card.js';
@@ -34,7 +34,7 @@ export function BarMeter({ def, bar, compact, pctOnly, effects }) {
   }
   return (
     <div className={`bar bar-img tone-${def.tone}${compact ? ' bar-compact' : ''}`}>
-      <img className={`bar-ico${buffWin ? ' bar-ico-buff' : ''}`} src={buffWin ? `${BASE}${fxPath(buffWin.icon)}` : `${BASE}Bar/${def.key}/${barImageIndex({ ...bar, state: special }, def.inverted)}.webp`} alt="" aria-hidden="true" draggable="false" />
+      <img className={`bar-ico${buffWin ? ' bar-ico-buff' : ''}`} src={buffWin ? `${BASE}${fxPath(buffWin.icon)}` : def.icon ? `${BASE}${def.icon}` : `${BASE}Bar/${def.key}/${barImageIndex({ ...bar, state: special }, def.inverted)}.webp`} alt="" aria-hidden="true" draggable="false" />
       <div className="bar-body">
         <div className="bar-top"><span>{def.label}{special ? <em className="bar-state"> · {BAR_SPECIALS[def.key][special]}</em> : buffWin ? <em className="bar-state bar-state-buff"> · {buffWin.name}</em> : null}</span><strong>{pctOnly ? `${p}%` : `${bar.cur}/${bar.max}`}</strong></div>
         <div className="meter" role="meter" aria-label={def.label} aria-valuemin={0} aria-valuemax={pctOnly ? 100 : bar.max} aria-valuenow={pctOnly ? p : bar.cur}><i style={{ width: `${Math.max(0, p)}%` }} /></div>
@@ -43,21 +43,23 @@ export function BarMeter({ def, bar, compact, pctOnly, effects }) {
   );
 }
 
-export function BarControl({ def, bar, canEdit, onChange, effects }) {
+/** cap = máximo real (com os estados); sem ele vale o máximo base. */
+export function BarControl({ def, bar, canEdit, onChange, effects, cap = bar.max }) {
   const num = (v) => (v === '' ? 0 : Math.floor(Number(v)) || 0);
+  const min = def.optional ? 0 : BAR_MIN;
   return (
     <div className="card bar-card">
-      <BarMeter def={def} bar={bar} effects={effects} />
+      <BarMeter def={def} bar={{ ...bar, cur: Math.min(bar.cur, cap), max: cap }} effects={effects} />
       {canEdit ? (
         <>
           <div className="steps">
             {STEPS.map((s) => (
-              <Btn key={s} size="sm" onClick={() => onChange(adjustBar(bar, s))} aria-label={`${def.label} ${s > 0 ? '+' : ''}${s}`}>{s > 0 ? `+${s}` : s}</Btn>
+              <Btn key={s} size="sm" onClick={() => onChange(stepBar(def.key, bar, s, cap))} aria-label={`${def.label} ${s > 0 ? '+' : ''}${s}`}>{s > 0 ? `+${s}` : s}</Btn>
             ))}
           </div>
           <div className="row">
             <label className="mini"><span>Atual</span>
-              <input className="input" type="number" value={bar.cur} onChange={(e) => onChange({ ...bar, cur: Math.min(Math.max(BAR_MIN, num(e.target.value)), bar.max) })} /></label>
+              <input className="input" type="number" value={bar.cur} onChange={(e) => onChange({ ...bar, cur: Math.min(Math.max(min, num(e.target.value)), cap) })} /></label>
             <label className="mini"><span>Máximo</span>
               <input className="input" type="number" min="0" value={bar.max} onChange={(e) => onChange(setBarMax(bar, num(e.target.value)))} /></label>
           </div>
@@ -144,7 +146,7 @@ export function Overview({ ctx }) {
       <div className="grid2">
         <div className="card stack-s">
           <h3>Sistema {isMaster ? '' : <small className="muted">(barras em %)</small>}</h3>
-          {BARS.map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} compact pctOnly={!isMaster} effects={d.effects} />)}
+          {shownBars(ebars).map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} compact pctOnly={!isMaster} effects={d.effects} />)}
           <div className="attr-compact">
             {ATTRS.map((a) => (
               <button type="button" key={a.key} className="attr-pill" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))} title={`Rolar 1d20 + ${a.label}`}>

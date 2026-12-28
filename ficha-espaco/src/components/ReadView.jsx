@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getShared } from '../lib/api.js';
-import { effectiveAttrs, effectiveBars, normalizeSheet, catInfo, BARS, ATTRS, LISTS } from '../lib/sheet.js';
+import { effectiveAttrs, effectiveBars, normalizeSheet, catInfo, shownBars, ATTRS, LISTS } from '../lib/sheet.js';
 import { AttrIcon, BarMeter, EffectChips, attrPct } from './sections.jsx';
 import { AdjustedPhoto } from './PhotoBox.jsx';
 import CardCanvas from './CardCanvas.jsx';
@@ -43,7 +43,7 @@ export default function ReadView({ token, onTheme }) {
         </div>
       </div>
       <div className="grid2">
-        <div className="card stack-s"><h3>Barras</h3>{BARS.map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} compact pctOnly effects={d.effects} />)}
+        <div className="card stack-s"><h3>Barras</h3>{shownBars(ebars).map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} compact pctOnly effects={d.effects} />)}
           <h3>Atributos</h3><div className="attr-compact">{ATTRS.map((a) => <div key={a.key} className="attr-pill"><AttrIcon k={a.key} size={44} /><span>{a.label}</span><strong>{eff[a.key]}</strong></div>)}</div></div>
         <div className="card stack-s"><h3>Cartão</h3><CardCanvas sheet={d} id={res.id} className="card-prev" /></div>
       </div>

@@ -17,6 +17,16 @@ React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) ·
 - Exportar/importar JSON, **link de leitura** por token (sem login, desativável), última ficha em cache para abrir offline só para leitura, PWA instalável.
 - Fundo galáctico em vídeo (`public/space.mp4`), com botão 🌌 para ligar/desligar. Com “reduzir movimento” ativado no sistema, usa só a imagem estática.
 
+## Combate, bosses e Escudo (trazidos do RPG Multiversal)
+Não precisa de SQL novo.
+
+- **Escudo:** barra opcional, só o mestre dá. Máximo 0 = sem escudo, e o jogador não vê a barra. Quem não tem escudo ganha um do tamanho que receber.
+- **Combate:** "Aplicar dano" gasta o Escudo e o resto sai do Sangue. Cada barra aceita qualquer valor (`12`, `1.500`, `2k`). "Rolar iniciativa" usa 1d20 + o atributo escolhido, com os estados. A vez continua com a mesma pessoa quando a fila muda. As últimas ações têm "Desfazer".
+- **Usar skill:** desconta o campo **Custo** de skills e talentos. Exemplos: `10` (sem nome é Mana), `10% da mana`, `5 mana + 3 sangue`. Insanidade como custo sobe. O que o painel não conhece (`1 munição`) vira um aviso para descontar à mão.
+- **Tipos do mestre:** NPC, Criatura ou Boss (`data.npcKind`), com filtro. As fichas podem ser ordenadas por nome, atributos, Sangue, Mana ou moedas.
+- **Adaptar ao grupo:** calcula Sangue, Mana, Resistência e atributos pela média de quem vai lutar (`src/lib/adapt.js`). Boss usa a soma do Sangue do grupo e 25% a mais no resto. Com o dano médio informado, o Sangue é dano × ataques para cair. O original fica em `data.adaptBase` e dá para voltar.
+- **BUFF de máximo:** enquanto dura, a barra pode ser curada acima do máximo base.
+
 ## Como colocar no ar
 
 ### 1) Supabase

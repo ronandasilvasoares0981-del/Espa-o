@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addShare, createCharacter, deleteCharacter, getCombat, listAll, listPlayers, listRolls, listShares, removeShare, saveCombat, setBars, subscribe } from '../lib/api.js';
-import { BARS, CATEGORIES, adjustBar, catInfo, normalizeSheet } from '../lib/sheet.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { addShare, createCharacter, deleteCharacter, getCharacter, listAll, listPlayers, listRolls, listShares, removeShare, saveCharacter, subscribe } from '../lib/api.js';
+import { CATEGORIES, NPC_KINDS, catInfo, effectiveBars, normalizeSheet, npcKind, shownBars } from '../lib/sheet.js';
+import { KIND_FILTERS, SORTS, kindMatches, sheetMatches, sortSheets, totalAttrs } from '../lib/roster.js';
+import AdaptModal from './Adaptar.jsx';
+import CombatTab from './Combate.jsx';
 import { AdjustedPhoto } from './PhotoBox.jsx';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
@@ -17,19 +20,32 @@ function useAll() {
 }
 
 // ---------- fichas ----------
+const remembered = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* vale só agora */ } };
+
+function KindPicker({ value, onChange }) {
+  return (
+    <div className="kind-row" role="group" aria-label="Tipo">
+      {NPC_KINDS.map((k) => <Btn key={k.id} size="sm" variant={value === k.id ? 'primary' : 'ghost'} aria-pressed={value === k.id} onClick={() => onChange(k.id)}>{k.icon} {k.label}</Btn>)}
+    </div>
+  );
+}
+
 function NewNpcModal({ onClose, onCreate }) {
   const [cat, setCat] = useState('alien');
   const [name, setName] = useState('');
+  const [kind, setKind] = useState('npc');
   return (
-    <Modal title="Novo NPC" onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); onCreate(cat, name.trim()); }}>
+    <Modal title="Novo personagem do mestre" onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); onCreate(cat, name.trim(), kind); }}>
+        <KindPicker value={kind} onChange={setKind} />
         <div className="cat-grid">
           {CATEGORIES.map((c) => (
             <button type="button" key={c.id} className={`cat-opt${cat === c.id ? ' on' : ''}`} onClick={() => setCat(c.id)}><span className="cat-ico">{c.icon}</span><strong>{c.label}</strong></button>
           ))}
         </div>
-        <Field label="Nome do NPC"><input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <div className="row end"><Btn onClick={onClose}>Cancelar</Btn><Btn variant="primary" type="submit">Criar NPC</Btn></div>
+        <Field label="Nome"><input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <div className="row end"><Btn onClick={onClose}>Cancelar</Btn><Btn variant="primary" type="submit">Criar</Btn></div>
       </form>
     </Modal>
   );
@@ -41,11 +57,12 @@ function SheetsTab({ user, data, onOpen }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [kind, setKind] = useState('');
+  const [sort, setSort] = useState(() => remembered('fichas-ordem', 'recentes'));
   const [npcModal, setNpcModal] = useState(false);
-  const list = useMemo(() => (all || []).filter((c) => (!cat || c.category === cat) && (!kind || (kind === 'npc') === c.is_npc)
-    && (!q || norm(`${c.name} ${c.data?.info?.player || ''} ${c.data?.info?.rank || ''}`).includes(norm(q)))), [all, q, cat, kind]);
-  async function createNpc(category, name) {
-    try { const row = await createCharacter({ ownerId: user.id, category, isNpc: true, name }); setNpcModal(false); onOpen(row.id); } catch (e) { toast(e.message, { tone: 'err' }); }
+  const [adapting, setAdapting] = useState(null);
+  const list = useMemo(() => sortSheets((all || []).filter((c) => (!cat || c.category === cat) && kindMatches(c, kind) && sheetMatches(c, q)), sort), [all, q, cat, kind, sort]);
+  async function createNpc(category, name, npcKindId) {
+    try { const row = await createCharacter({ ownerId: user.id, category, isNpc: true, name, npcKind: npcKindId }); setNpcModal(false); onOpen(row.id); } catch (e) { toast(e.message, { tone: 'err' }); }
   }
   async function remove(c) {
     if (!window.confirm(`Apagar “${c.name || 'sem nome'}”? Isso não pode ser desfeito.`)) return;
@@ -54,38 +71,51 @@ function SheetsTab({ user, data, onOpen }) {
   return (
     <div className="stack">
       <div className="card row wrap">
-        <input className="input search grow" type="search" placeholder="Buscar por nome, player ou rank…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input search grow" type="search" placeholder="Buscar por nome, player, rank ou raça…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input w-auto" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
         <select className="input w-auto" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Tipo">
-          <option value="">Players e NPCs</option><option value="player">Só players</option><option value="npc">Só NPCs</option>
+          {KIND_FILTERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
-        <Btn variant="primary" onClick={() => setNpcModal(true)}>+ Novo NPC</Btn>
+        <select className="input w-auto" value={sort} onChange={(e) => { setSort(e.target.value); remember('fichas-ordem', e.target.value); }} aria-label="Ordenar por">
+          {SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        <Btn variant="primary" onClick={() => setNpcModal(true)}>+ NPC, criatura ou boss</Btn>
       </div>
       {err ? <div className="notice warn">{err}</div> : null}
       {all === null ? <p className="muted pad">Carregando…</p> : list.length ? (
         <div className="char-grid">
           {list.map((c) => {
             const d = normalizeSheet(c.data, c.category);
+            const eb = effectiveBars(d);
+            const k = npcKind(d);
             return (
               <article key={c.id} className="card char">
                 <button type="button" className="char-open" onClick={() => onOpen(c.id)}>
                   <AdjustedPhoto src={d.photos[0]} adj={d.photoAdjust[0]} className="photo-sm" label="" />
                   <div className="char-info">
-                    <span className="badge">{catInfo(c.category).icon} {catInfo(c.category).label}{c.is_npc ? ' · NPC' : ''}</span>
+                    <span className="badge">{catInfo(c.category).icon} {catInfo(c.category).label}{c.is_npc ? ` · ${k.icon} ${k.label}` : ''}</span>
                     <h3>{c.name || 'Sem nome'}</h3>
-                    <p className="muted">{c.is_npc ? 'NPC do mestre' : `Player: ${d.info.player || '—'}`}</p>
-                    <div className="mini-bars">{BARS.map((b) => <span key={b.key} className={`mb tone-${b.tone}`} title={b.label}>{d.bars[b.key].cur}/{d.bars[b.key].max}</span>)}</div>
+                    <p className="muted">{c.is_npc ? 'Do mestre' : `Player: ${d.info.player || '—'}`}</p>
+                    <div className="mini-bars">
+                      {shownBars(eb).map((b) => <span key={b.key} className={`mb tone-${b.tone}`} title={b.label}>{eb[b.key].cur}/{eb[b.key].max}</span>)}
+                      <span className="mb" title="Soma dos atributos">Atributos {totalAttrs(d)}</span>
+                      <span className="mb coin" title="Moedas">🪙 {d.coins}</span>
+                    </div>
                   </div>
                 </button>
-                <Btn size="sm" variant="danger" onClick={() => remove(c)}>Apagar</Btn>
+                <div className="row wrap">
+                  {c.is_npc ? <Btn size="sm" className="grow" onClick={() => setAdapting(c)}>Adaptar ao grupo</Btn> : null}
+                  <Btn size="sm" className="grow" variant="danger" onClick={() => remove(c)}>Apagar</Btn>
+                </div>
               </article>
             );
           })}
         </div>
       ) : <Empty>Nenhuma ficha encontrada.</Empty>}
+      {adapting ? <AdaptModal npc={adapting} all={all} onClose={() => setAdapting(null)} onDone={() => { setAdapting(null); reload(); }} /> : null}
       {npcModal ? <NewNpcModal onClose={() => setNpcModal(false)} onCreate={createNpc} /> : null}
     </div>
   );
@@ -128,6 +158,15 @@ function ShareModal({ npc, onClose }) {
 function NpcsTab({ data, onOpen }) {
   const npcs = (data.all || []).filter((c) => c.is_npc);
   const [sharing, setSharing] = useState(null);
+  const toast = useToast();
+  async function setKind(c, kind) {
+    try {
+      const row = await getCharacter(c.id); // a versão mais nova, para não apagar outra mudança
+      const res = row ? await saveCharacter(row.id, row.rev, { data: { ...row.data, npcKind: kind } }) : { conflict: true };
+      if (res.conflict) toast('A ficha mudou agora mesmo. Tente de novo.', { tone: 'err' });
+      data.reload();
+    } catch (e) { toast(e.message, { tone: 'err' }); }
+  }
   return (
     <div className="stack">
       {npcs.length ? (
@@ -136,13 +175,14 @@ function NpcsTab({ data, onOpen }) {
             <article key={c.id} className="card char">
               <button type="button" className="char-open" onClick={() => onOpen(c.id)}>
                 <AdjustedPhoto src={normalizeSheet(c.data, c.category).photos[0]} adj={normalizeSheet(c.data, c.category).photoAdjust[0]} className="photo-sm" label="" />
-                <div className="char-info"><span className="badge">{catInfo(c.category).icon} NPC</span><h3>{c.name || 'Sem nome'}</h3></div>
+                <div className="char-info"><span className="badge">{catInfo(c.category).icon} {catInfo(c.category).label}</span><h3>{c.name || 'Sem nome'}</h3></div>
               </button>
+              <KindPicker value={npcKind(c.data).id} onChange={(k) => setKind(c, k)} />
               <Btn size="sm" onClick={() => setSharing(c)}>Compartilhar</Btn>
             </article>
           ))}
         </div>
-      ) : <Empty>Você ainda não criou NPCs. Use “+ Novo NPC” na aba Fichas.</Empty>}
+      ) : <Empty>Nada por aqui. Use “+ NPC, criatura ou boss” na aba Fichas.</Empty>}
       {sharing ? <ShareModal npc={sharing} onClose={() => setSharing(null)} /> : null}
     </div>
   );
@@ -184,96 +224,12 @@ function RollsTab() {
   );
 }
 
-// ---------- combate ----------
-function CombatTab({ user, data }) {
-  const toast = useToast();
-  const { all, setAll } = data;
-  const [st, setSt] = useState(null);
-  const saveT = useRef(null);
-  const byId = useMemo(() => new Map((all || []).map((c) => [c.id, c])), [all]);
-
-  useEffect(() => {
-    getCombat(user.id).then((c) => setSt(c ? { round: c.round, turn: c.turn, entries: c.entries || [] } : { round: 1, turn: 0, entries: [] })).catch(() => setSt({ round: 1, turn: 0, entries: [] }));
-  }, [user.id]);
-
-  const change = (fn) => setSt((s) => {
-    const n = fn(s);
-    clearTimeout(saveT.current);
-    saveT.current = setTimeout(() => saveCombat(user.id, n).catch((e) => toast(e.message, { tone: 'err' })), 600);
-    return n;
-  });
-
-  async function adjust(c, key, delta) {
-    const d = normalizeSheet(c.data, c.category);
-    const nb = adjustBar(d.bars[key], delta);
-    setAll((l) => l.map((x) => (x.id === c.id ? { ...x, data: { ...x.data, bars: { ...d.bars, [key]: nb } } } : x))); // resposta imediata
-    try { await setBars(c.id, { [key]: nb }); } catch (e) { toast(e.message, { tone: 'err' }); }
-  }
-
-  if (st === null || all === null) return <p className="muted pad">Carregando…</p>;
-  const inCombat = new Set(st.entries.map((e) => e.character_id));
-  const available = all.filter((c) => !inCombat.has(c.id));
-  const next = (dir) => change((s) => {
-    const n = s.entries.length;
-    if (!n) return s;
-    let turn = s.turn + dir, round = s.round;
-    if (turn >= n) { turn = 0; round += 1; } else if (turn < 0) { turn = n - 1; round = Math.max(1, round - 1); }
-    return { ...s, turn, round };
-  });
-
-  return (
-    <div className="stack">
-      <div className="card row wrap">
-        <div className="round"><small>Rodada</small><strong>{st.round}</strong></div>
-        <Btn onClick={() => next(-1)}>◀ Turno</Btn>
-        <Btn variant="primary" onClick={() => next(1)}>Próximo turno ▶</Btn>
-        <Btn onClick={() => change((s) => ({ ...s, turn: 0, entries: s.entries.slice().sort((a, b) => (b.init || 0) - (a.init || 0)) }))}>Ordenar por iniciativa</Btn>
-        <Btn variant="danger" onClick={() => { if (window.confirm('Zerar o combate?')) change(() => ({ round: 1, turn: 0, entries: [] })); }}>Zerar</Btn>
-        <select className="input w-auto" value="" onChange={(e) => { const id = e.target.value; if (id) change((s) => ({ ...s, entries: [...s.entries, { character_id: id, init: 0 }] })); }} aria-label="Adicionar ao combate">
-          <option value="">+ Adicionar ao combate…</option>
-          {available.map((c) => <option key={c.id} value={c.id}>{c.name || 'Sem nome'}{c.is_npc ? ' (NPC)' : ''}</option>)}
-        </select>
-      </div>
-      {st.entries.length ? (
-        <ul className="list">
-          {st.entries.map((e, i) => {
-            const c = byId.get(e.character_id);
-            if (!c) return <li key={e.character_id} className="card muted">Ficha removida</li>;
-            const d = normalizeSheet(c.data, c.category);
-            return (
-              <li key={e.character_id} className={`card combat-row${i === st.turn ? ' active' : ''}`}>
-                <div className="combat-head">
-                  <label className="mini"><span>Iniciativa</span><input className="input" type="number" value={e.init ?? 0} onChange={(ev) => change((s) => ({ ...s, entries: s.entries.map((x, k) => (k === i ? { ...x, init: Number(ev.target.value) || 0 } : x)) }))} /></label>
-                  <div className="grow"><strong>{c.name || 'Sem nome'}</strong><small className="muted"> {catInfo(c.category).label}{c.is_npc ? ' · NPC' : ''}</small></div>
-                  <Btn size="sm" onClick={() => change((s) => ({ ...s, turn: Math.min(s.turn, Math.max(0, s.entries.length - 2)), entries: s.entries.filter((_, k) => k !== i) }))} aria-label="Remover do combate">✕</Btn>
-                </div>
-                <div className="combat-bars">
-                  {BARS.map((b) => (
-                    <div key={b.key} className={`cbar tone-${b.tone}`}>
-                      <span>{b.label}</span>
-                      <div className="cbar-ctl">
-                        <Btn size="sm" onClick={() => adjust(c, b.key, -5)}>−5</Btn>
-                        <Btn size="sm" onClick={() => adjust(c, b.key, -1)}>−1</Btn>
-                        <strong>{d.bars[b.key].cur}/{d.bars[b.key].max}</strong>
-                        <Btn size="sm" onClick={() => adjust(c, b.key, 1)}>+1</Btn>
-                        <Btn size="sm" onClick={() => adjust(c, b.key, 5)}>+5</Btn>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : <Empty>Adicione personagens e NPCs ao combate para controlar iniciativa e barras.</Empty>}
-    </div>
-  );
-}
-
 export default function Master({ user, onOpen }) {
-  const [tab, setTab] = useState('fichas');
+  // volta para a última aba (ex.: abrir uma ficha no meio do combate e voltar)
+  const [tab, setTabNow] = useState(() => remembered('mestre-aba', 'fichas'));
+  const setTab = (k) => { setTabNow(k); remember('mestre-aba', k); };
   const data = useAll();
-  const tabs = [['fichas', 'Fichas'], ['npcs', 'NPCs'], ['rolagens', 'Rolagens'], ['combate', 'Combate'], ['loja', 'Loja'], ['cartas', 'Cartas']];
+  const tabs = [['fichas', 'Fichas'], ['npcs', 'NPCs e bosses'], ['rolagens', 'Rolagens'], ['combate', 'Combate'], ['loja', 'Loja'], ['cartas', 'Cartas']];
   return (
     <main className="page">
       <h1 className="display pagetitle">Painel do Mestre</h1>

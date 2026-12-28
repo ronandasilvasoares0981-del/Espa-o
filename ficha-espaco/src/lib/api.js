@@ -29,9 +29,10 @@ export const listAll = async () =>
 export const getCharacter = async (id) =>
   ok(await supabase.from('characters').select(CHAR_COLS).eq('id', id).maybeSingle());
 
-export async function createCharacter({ ownerId, category, isNpc = false, name = '', player = '' }) {
+export async function createCharacter({ ownerId, category, isNpc = false, name = '', player = '', npcKind }) {
   const data = newSheet(category, player);
   data.info.name = name;
+  if (isNpc && npcKind) data.npcKind = npcKind;
   return ok(
     await supabase.from('characters').insert({ owner_id: ownerId, category, is_npc: isNpc, name, data }).select(CHAR_COLS).single(),
   );

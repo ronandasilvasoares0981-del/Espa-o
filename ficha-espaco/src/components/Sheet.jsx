@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCharacter } from '../lib/useCharacter.js';
-import { effectiveAttrs, LISTS, catInfo, exportSheet, parseImport, validateSheet } from '../lib/sheet.js';
+import { effectiveAttrs, LISTS, catInfo, exportSheet, npcKind, parseImport, validateSheet } from '../lib/sheet.js';
 import { formatRoll, roll } from '../lib/dice.js';
 import { insertRoll, listRolls, makeToken, setShare } from '../lib/api.js';
 import { Btn, Modal } from './ui.jsx';
@@ -181,7 +181,7 @@ export default function Sheet({ id, user, isMaster, install, onNav, onTheme, lef
       ) : null}
 
       <main className="page">
-        {char.is_npc ? <div className="notice">NPC — {isMaster ? 'só você (mestre) edita.' : 'compartilhado pelo mestre, somente leitura.'}</div> : null}
+        {char.is_npc ? <div className="notice">{isMaster ? `${npcKind(draft.data).label} — só você (mestre) edita.` : 'NPC — compartilhado pelo mestre, somente leitura.'}</div> : null}
         {errors.length ? <div className="notice warn">{errors.join(' ')}</div> : null}
         {body}
       </main>
