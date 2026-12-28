@@ -16,10 +16,10 @@ test('barras iniciais: Insanidade 0/100, Sangue 30/30, Mana 10/10, Resistência 
   assert.deepEqual(s.bars.resistencia, { cur: 15, max: 15 });
   assert.deepEqual(BARS.map((b) => b.key), ['insanidade', 'sangue', 'mana', 'resistencia']);
 });
-test('sem nível/XP e sem Kagune/Quinque', () => {
+test('sem Kagune/Quinque', () => {
   const s = newSheet('alien');
   const txt = JSON.stringify(s).toLowerCase();
-  for (const w of ['kagune', 'quinque', 'xp', 'nivel', 'level']) assert.ok(!txt.includes(w), w);
+  for (const w of ['kagune', 'quinque']) assert.ok(!txt.includes(w), w);
   assert.deepEqual(Object.keys(s.attrs), ['fisico', 'foco', 'mental']);
   assert.ok(LISTS.some((l) => l.key === 'skills') && LISTS.some((l) => l.key === 'talentos') && LISTS.some((l) => l.key === 'mutacoes'));
 });
@@ -98,7 +98,7 @@ test('dados protegidos: a ficha com mudança só neles não conta como edição 
   assert.equal(sameUnprotected(a, { ...b, info: { name: 'B' } }), false);
   assert.deepEqual(Object.keys(pickProtected(a)).sort(), ['bars', 'coins']);
   assert.equal('coins' in stripProtected(a), false);
-  assert.deepEqual(PROTECTED_KEYS, ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory']);
+  assert.deepEqual(PROTECTED_KEYS, ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory', 'level', 'xp']);
 });
 test('ranks sobem um degrau: F → E → D', () => {
   assert.equal(nextRank('F'), 'E');
@@ -283,4 +283,24 @@ test('imagens das barras existem em public/Bar/<barra>/<n>.webp', () => {
     for (const l of Object.keys(BAR_SPECIALS[b.key])) idx.add(barImageIndex({ cur: 50, max: 100, state: l }, b.inverted));
     for (const n of idx) assert.ok(existsSync(`public/Bar/${b.key}/${n}.webp`), `${b.key}/${n}`);
   }
+});
+
+// ---------- listas travadas (player só adiciona) ----------
+import { mergeLockedLists, samePlayerData } from '../src/lib/sheet.js';
+const withLists = (lists) => ({ info: { name: 'A' }, lists });
+const sk = (id, name = id) => ({ id, name });
+
+test('listas travadas: vale o servidor, e o item ainda não enviado continua', () => {
+  const known = withLists({ skills: [sk('a'), sk('b')] });
+  const server = withLists({ skills: [sk('a', 'editada pelo mestre')] }); // mestre editou a e removeu b
+  const draft = withLists({ skills: [sk('a'), sk('b'), sk('novo')], anotacoes: [sk('n')] });
+  const out = mergeLockedLists(server, draft, known);
+  assert.deepEqual(out.skills, [sk('a', 'editada pelo mestre'), sk('novo')]);
+  assert.deepEqual(out.anotacoes, [sk('n')]);
+});
+
+test('samePlayerData ignora só as listas travadas', () => {
+  const a = withLists({ skills: [], anotacoes: [] });
+  assert.equal(samePlayerData(a, withLists({ skills: [sk('x')], anotacoes: [] })), true);
+  assert.equal(samePlayerData(a, withLists({ skills: [], anotacoes: [sk('x')] })), false);
 });

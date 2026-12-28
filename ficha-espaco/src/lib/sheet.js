@@ -1,4 +1,5 @@
 // Regras da ficha: categorias, campos, barras, listas e valores padrão.
+import { cleanLevel, cleanXp } from './level.js';
 import { EFFECT_CATALOG, effectIcon } from './effects.js';
 import { ATTR_KEYS } from './dice.js';
 
@@ -17,6 +18,20 @@ export const BARS = [
   { key: 'mana', label: 'Mana', cur: 10, max: 10, tone: 'mana' },
   { key: 'resistencia', label: 'Resistência', cur: 15, max: 15, tone: 'res' },
 ];
+
+// Escudo: barra opcional (máximo 0 = sem escudo). O dano normal gasta o Escudo antes do Sangue.
+export const SHIELD = { key: 'escudo', label: 'Escudo', cur: 0, max: 0, tone: 'shield', icon: 'fx/buff/barreira-energia.webp', optional: true };
+export const ALL_BARS = [SHIELD, ...BARS];
+/** Barras que aparecem na ficha: o Escudo só quando existe. */
+export const shownBars = (bars) => (bars?.escudo?.max > 0 ? ALL_BARS : BARS);
+
+// Tipos de personagem do mestre (guardado em data.npcKind)
+export const NPC_KINDS = [
+  { id: 'npc', label: 'NPC', icon: '👤' },
+  { id: 'criatura', label: 'Criatura', icon: '🐾' },
+  { id: 'boss', label: 'Boss', icon: '💀' },
+];
+export const npcKind = (data) => NPC_KINDS.find((k) => k.id === data?.npcKind) || NPC_KINDS[0];
 
 export const ATTRS = ATTR_KEYS.map((k) => ({ key: k, label: { fisico: 'Físico', foco: 'Foco', mental: 'Mental' }[k] }));
 
@@ -97,11 +112,15 @@ export const effectiveBars = (data) => {
     const max = Math.max(1, applyMods(Number(bar.max) || 1, data?.effects, b.key));
     out[b.key] = { ...bar, cur: Math.min(bar.cur, max), max };
   });
+  // o Escudo não é alvo de estados: vale o que o mestre deu
+  const sh = data?.bars?.escudo || { cur: 0, max: 0 };
+  const shMax = Math.max(0, Number(sh.max) || 0);
+  out.escudo = { ...sh, cur: Math.min(Math.max(0, Number(sh.cur) || 0), shMax), max: shMax };
   return out;
 };
 
 // Dados que só o mestre altera (o servidor desfaz tentativas do player)
-export const PROTECTED_KEYS = ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory'];
+export const PROTECTED_KEYS = ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory', 'level', 'xp'];
 export const pickProtected = (data) => {
   const o = {};
   PROTECTED_KEYS.forEach((k) => { if (data && data[k] !== undefined) o[k] = data[k]; });
@@ -113,6 +132,30 @@ export const stripProtected = (data) => {
   return o;
 };
 export const sameUnprotected = (a, b) => JSON.stringify(stripProtected(a)) === JSON.stringify(stripProtected(b));
+
+// Listas em que o player só adiciona: depois de colocado, só o mestre edita, reordena ou remove (o servidor garante)
+export const LOCKED_LISTS = ['equipamentos', 'skills', 'talentos', 'mutacoes'];
+const listOf = (data, k) => (Array.isArray(data?.lists?.[k]) ? data.lists[k] : []);
+/** Igual a sameUnprotected, mas ignora também as listas travadas (visão do player). */
+export const samePlayerData = (a, b) => {
+  const strip = (d) => {
+    const lists = { ...(d?.lists || {}) };
+    LOCKED_LISTS.forEach((k) => delete lists[k]);
+    return { ...d, lists };
+  };
+  return sameUnprotected(strip(a), strip(b));
+};
+/** Listas do player após receber as do servidor: valem as do servidor + o que ele acabou de adicionar e ainda não foi enviado.
+ *  `known` é a versão já enviada/recebida antes: item que estava nela e sumiu do servidor foi removido pelo mestre. */
+export const mergeLockedLists = (server, draft, known) => {
+  const lists = { ...draft.lists };
+  LOCKED_LISTS.forEach((k) => {
+    const srv = listOf(server, k);
+    const seen = new Set([...srv, ...listOf(known, k)].map((x) => x?.id));
+    lists[k] = [...srv, ...listOf(draft, k).filter((x) => !seen.has(x.id))];
+  });
+  return lists;
+};
 
 /** Porcentagem inteira (0–100) que o player enxerga no lugar do valor real. */
 /** % com sinal (pode ser 0 ou negativo quando a barra passa de 0; no máximo 100). */
@@ -266,7 +309,7 @@ export const clamp = (n, min, max) => Math.min(max, Math.max(min, Number.isFinit
 
 export function newSheet(category = 'humano', player = '') {
   const bars = {};
-  BARS.forEach((b) => (bars[b.key] = { cur: b.cur, max: b.max }));
+  ALL_BARS.forEach((b) => (bars[b.key] = { cur: b.cur, max: b.max }));
   const lists = {};
   LISTS.forEach((l) => (lists[l.key] = []));
   return {
@@ -282,6 +325,8 @@ export function newSheet(category = 'humano', player = '') {
     attrMax: { fisico: 20, foco: 20, mental: 20 },
     effects: [],
     coins: 0,
+    level: 1,
+    xp: 0,
     inventory: [],
     lists,
     shortcuts: [],
@@ -303,17 +348,21 @@ export function normalizeSheet(raw, category = 'humano') {
     attrMax: { ...base.attrMax, ...(r.attrMax || {}) },
     effects: Array.isArray(r.effects) ? r.effects : [],
     coins: Number.isFinite(+r.coins) ? Math.max(0, Math.floor(+r.coins)) : 0,
+    level: cleanLevel(r.level),
+    xp: cleanXp(r.xp),
     inventory: Array.isArray(r.inventory) ? r.inventory : [],
     shortcuts: Array.isArray(r.shortcuts) ? r.shortcuts : [],
     card: { ...base.card, ...(r.card || {}) },
     bars: {},
     lists: {},
   };
-  BARS.forEach((b) => {
+  ALL_BARS.forEach((b) => {
     const x = r.bars?.[b.key] || {};
     const max = Number.isFinite(+x.max) && +x.max >= 0 ? +x.max : b.max;
     const cur = Number.isFinite(+x.cur) ? +x.cur : b.cur;
-    out.bars[b.key] = { cur: clamp(cur, BAR_MIN, Math.max(max, 0)), max };
+    // um BUFF que aumenta o máximo deixa o atual passar do máximo base enquanto durar
+    const cap = b.optional ? max : Math.max(max, applyMods(max, out.effects, b.key));
+    out.bars[b.key] = { cur: clamp(cur, b.optional ? 0 : BAR_MIN, Math.max(cap, 0)), max };
   });
   LISTS.forEach((l) => (out.lists[l.key] = Array.isArray(r.lists?.[l.key]) ? r.lists[l.key] : []));
   ATTRS.forEach((a) => {
@@ -329,6 +378,13 @@ export function normalizeSheet(raw, category = 'humano') {
 /** Ajusta uma barra: atual nunca passa de 0..máximo. */
 export function adjustBar(bar, delta) {
   return { ...bar, cur: clamp(bar.cur + delta, BAR_MIN, bar.max) };
+}
+/** Soma ou tira de uma barra respeitando o máximo real (cap = máximo com os estados).
+ *  O Escudo nunca fica negativo, e quem não tem escudo ganha um do tamanho recebido. */
+export function stepBar(key, bar, delta, cap = bar.max) {
+  if (key !== 'escudo') return { ...adjustBar({ cur: Math.min(bar.cur, cap), max: cap }, delta), max: bar.max };
+  if (!(bar.max > 0)) { const n = Math.max(0, delta); return { ...bar, cur: n, max: n }; }
+  return { ...bar, cur: clamp(bar.cur + delta, 0, bar.max) };
 }
 export function setBarMax(bar, max) {
   const m = Math.max(0, Math.floor(max) || 0);

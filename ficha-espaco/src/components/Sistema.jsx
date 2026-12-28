@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { buyItem, cardOdds, cardGrimoire, drawCard, drawCards, listCards, listDraws, shopOverview, subscribe, useEvolution } from '../lib/api.js';
 import { EFFECT_CATALOG, fxPath } from '../lib/effects.js';
 import ModsEditor from './ModsEditor.jsx';
-import { ATTRS, BARS, EFFECT_PRESETS, RANKS, effectiveAttrs, effectiveBars, modLabel, newEffect, pct } from '../lib/sheet.js';
+import { ALL_BARS, ATTRS, EFFECT_PRESETS, RANKS, effectiveAttrs, effectiveBars, modLabel, newEffect, pct, shownBars } from '../lib/sheet.js';
 import { attrExpr } from '../lib/dice.js';
 import { SHOP_KINDS, shopKind, MAX_SPINS, HIDDEN_ODDS, RARITIES, allNotes, guaranteedText, revealOrder, rewardScore, fmtChance, oddsRows, cardArt, clampSpins, maxSpins, rarityRank, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
+import XpBar, { XpControl } from './XpBar.jsx';
 import { useToast } from './Toast.jsx';
 import { AttrIcon, BarControl, BarMeter, CardBadge, EffectChips, FxIcon, attrPct } from './sections.jsx';
 
@@ -13,7 +14,7 @@ const TABS = [['status', 'Status'], ['inventario', 'Inventário'], ['loja', 'Loj
 
 // ---------- status ----------
 function StatusTab({ ctx }) {
-  const { draft, isMaster, canEdit, setSystem, doRoll } = ctx;
+  const { draft, isMaster, canEdit, id, setSystem, runSystemRpc, doRoll } = ctx;
   const d = draft.data;
   const eff = effectiveAttrs(d);
   const ebars = effectiveBars(d);
@@ -35,6 +36,7 @@ function StatusTab({ ctx }) {
 
   return (
     <div className="stack">
+      <div className="card">{isMaster ? <XpControl id={id} data={d} runSystemRpc={runSystemRpc} /> : <XpBar data={d} />}</div>
       <div className="card row wrap">
         <span className="chip coin big">🪙 {d.coins} moedas</span>
         {isMaster ? (
@@ -48,11 +50,11 @@ function StatusTab({ ctx }) {
       </div>
 
       {isMaster ? (
-        <div className="grid2">{BARS.map((b) => <div key={b.key} className="stack-s"><BarControl def={b} bar={d.bars[b.key]} canEdit effects={d.effects} onChange={setBar(b.key)} />{ebars[b.key].max !== d.bars[b.key].max ? <small className="muted">Máximo real com efeitos: <strong>{ebars[b.key].max}</strong> (base {d.bars[b.key].max})</small> : null}</div>)}</div>
+        <div className="grid2">{ALL_BARS.map((b) => <div key={b.key} className="stack-s"><BarControl def={b} bar={d.bars[b.key]} cap={ebars[b.key].max} canEdit effects={d.effects} onChange={setBar(b.key)} />{b.optional ? <small className="muted">O dano do combate gasta o Escudo antes do Sangue. Máximo 0 = sem escudo, e o jogador não vê a barra.</small> : null}{ebars[b.key].max !== d.bars[b.key].max ? <small className="muted">Máximo real com efeitos: <strong>{ebars[b.key].max}</strong> (base {d.bars[b.key].max})</small> : null}</div>)}</div>
       ) : (
         <div className="card stack-s">
           <h3>Status <small className="muted">(em %)</small></h3>
-          <div className="grid2">{BARS.map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} pctOnly effects={d.effects} />)}</div>
+          <div className="grid2">{shownBars(ebars).map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} pctOnly effects={d.effects} />)}</div>
         </div>
       )}
 

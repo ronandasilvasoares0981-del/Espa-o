@@ -5,17 +5,55 @@
 -- ============================================================
 
 -- ---------- 1) Dados que só o mestre altera ----------
--- Chaves protegidas dentro de characters.data: bars, attrs, attrMax, effects, coins, inventory.
+-- Chaves protegidas dentro de characters.data: bars, attrs, attrMax, effects, coins, inventory, level, xp.
+-- Equipamentos, skills, talentos e mutações: o player adiciona; depois de colocados, só o mestre altera.
 -- O player continua salvando o resto da ficha normalmente; se tentar mexer nessas chaves, o servidor desfaz.
+-- Listas que o player só pode AUMENTAR: o que já foi colocado fica como estava (só o mestre edita, reordena ou remove).
+-- Item novo do player entra no fim, nasce no rank F e não pode se passar por item de carta ou da loja.
+create or replace function public.sys_lock_list(antes jsonb, depois jsonb, com_rank boolean, criando boolean)
+returns jsonb language plpgsql volatile set search_path = public as $$
+declare lista jsonb; el jsonb; ident text;
+begin
+  lista := case when jsonb_typeof(antes) = 'array' then antes else '[]'::jsonb end;
+  if jsonb_typeof(depois) is distinct from 'array' then return lista; end if;
+  for el in select value from jsonb_array_elements(depois) loop
+    if jsonb_typeof(el) <> 'object' or btrim(coalesce(el->>'name', '')) = '' then continue; end if;
+    ident := coalesce(el->>'id', '');
+    if ident = '' then
+      if not criando then continue; end if;
+      ident := gen_random_uuid()::text;
+    end if;
+    if exists (select 1 from jsonb_array_elements(lista) x where x->>'id' = ident) then continue; end if;
+    el := (el - array['card','origin','rank']) || jsonb_build_object('id', ident);
+    if com_rank then el := el || '{"rank":"F"}'::jsonb; end if;
+    lista := lista || jsonb_build_array(el);
+  end loop;
+  return lista;
+end $$;
+
 create or replace function public.characters_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   priv boolean := public.is_master() or coalesce(current_setting('app.system_write', true), '') = '1';
-  keys text[] := array['bars','attrs','attrMax','effects','coins','inventory'];
+  keys text[] := array['bars','attrs','attrMax','effects','coins','inventory','level','xp'];
+  listas jsonb; k text;
 begin
+  if not priv then
+    new.data := case when jsonb_typeof(new.data) = 'object' then new.data else '{}'::jsonb end;
+    listas := case when jsonb_typeof(new.data->'lists') = 'object' then new.data->'lists' else '{}'::jsonb end;
+    foreach k in array array['equipamentos','skills','talentos','mutacoes'] loop
+      listas := listas || jsonb_build_object(k, public.sys_lock_list(
+        case when tg_op = 'UPDATE' then old.data #> array['lists', k] end, listas->k, k in ('skills','talentos'), tg_op = 'INSERT'));
+    end loop;
+    new.data := new.data || jsonb_build_object('lists', listas);
+  end if;
+
   if tg_op = 'INSERT' then
     if not priv then
-      new.data := coalesce(new.data, '{}'::jsonb) - array['effects','coins','inventory'];
+      -- ficha nova (ou importada) do player sempre começa com os valores padrão do Sistema
+      new.data := (new.data - keys) || '{
+        "bars":{"insanidade":{"cur":0,"max":100},"sangue":{"cur":30,"max":30},"mana":{"cur":10,"max":10},"resistencia":{"cur":15,"max":15}},
+        "attrs":{"fisico":0,"foco":0,"mental":0},"attrMax":{"fisico":20,"foco":20,"mental":20}}'::jsonb;
     end if;
     return new;
   end if;
@@ -28,9 +66,10 @@ begin
     new.is_npc   := old.is_npc;
   end if;
   if not priv then
-    new.data := (coalesce(new.data, '{}'::jsonb) - keys) || jsonb_strip_nulls(jsonb_build_object(
+    new.data := (new.data - keys) || jsonb_strip_nulls(jsonb_build_object(
       'bars', old.data->'bars', 'attrs', old.data->'attrs', 'attrMax', old.data->'attrMax',
-      'effects', old.data->'effects', 'coins', old.data->'coins', 'inventory', old.data->'inventory'));
+      'effects', old.data->'effects', 'coins', old.data->'coins', 'inventory', old.data->'inventory',
+      'level', old.data->'level', 'xp', old.data->'xp'));
   end if;
   return new;
 end $$;
@@ -161,7 +200,7 @@ begin
   return out;
 end $$;
 
--- Mestre altera barras, atributos, estados, moedas e inventário de qualquer ficha
+-- Mestre altera barras, atributos, estados, moedas, inventário, nível e XP de qualquer ficha
 create or replace function public.set_system(p_id uuid, p_patch jsonb)
 returns public.characters language plpgsql security definer set search_path = public as $$
 declare ch public.characters; d jsonb; k text;
@@ -170,11 +209,25 @@ begin
   select * into ch from public.characters where id = p_id for update;
   if not found then raise exception 'Ficha não encontrada'; end if;
   d := ch.data;
-  foreach k in array array['bars','attrs','attrMax','effects','coins','inventory'] loop
+  foreach k in array array['bars','attrs','attrMax','effects','coins','inventory','level','xp'] loop
     if p_patch ? k then d := jsonb_set(d, array[k], p_patch->k, true); end if;
   end loop;
   update public.characters set data = d where id = p_id returning * into ch;
   return ch;
+end $$;
+
+-- Mestre dá (ou tira) XP de uma ou mais fichas de uma vez. O XP nunca fica negativo; subir de nível é à parte.
+create or replace function public.give_xp(p_ids uuid[], p_amount integer)
+returns setof public.characters language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_master() then raise exception 'Apenas o mestre dá XP'; end if;
+  if p_amount is null or p_amount = 0 then raise exception 'Informe a quantidade de XP'; end if;
+  return query
+    update public.characters c
+       set data = c.data || jsonb_build_object('xp', least(999999999, greatest(0,
+             case when jsonb_typeof(c.data->'xp') = 'number' then trunc((c.data->>'xp')::numeric) else 0 end + p_amount)))
+     where c.id = any(p_ids)
+    returning c.*;
 end $$;
 
 -- Vitrine da loja: itens ativos + quanto já foi vendido + quanto este personagem já comprou
@@ -346,10 +399,16 @@ begin
 end $$;
 
 grant execute on function public.set_system(uuid, jsonb)             to authenticated;
+grant execute on function public.give_xp(uuid[], integer)            to authenticated;
 grant execute on function public.shop_overview(uuid)                 to authenticated;
 grant execute on function public.buy_item(uuid, uuid, integer)       to authenticated;
 grant execute on function public.draw_card(uuid, uuid)               to authenticated;
 grant execute on function public.use_evolution(uuid, text, text)     to authenticated;
+
+-- Sem login ninguém compra, sorteia ou evolui
+revoke execute on function public.set_system(uuid, jsonb), public.give_xp(uuid[], integer), public.shop_overview(uuid), public.buy_item(uuid, uuid, integer),
+  public.draw_card(uuid, uuid), public.use_evolution(uuid, text, text) from public, anon;
+revoke execute on function public.sys_inv_add(jsonb, jsonb), public.sys_lock_list(jsonb, jsonb, boolean, boolean), public.characters_guard() from public, anon, authenticated;
 
 -- Realtime
 do $$

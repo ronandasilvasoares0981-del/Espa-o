@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCharacter } from '../lib/useCharacter.js';
-import { effectiveAttrs, LISTS, catInfo, exportSheet, parseImport, validateSheet } from '../lib/sheet.js';
+import { effectiveAttrs, LISTS, catInfo, exportSheet, npcKind, parseImport, validateSheet } from '../lib/sheet.js';
 import { formatRoll, roll } from '../lib/dice.js';
 import { insertRoll, listRolls, makeToken, setShare } from '../lib/api.js';
 import { Btn, Modal } from './ui.jsx';
@@ -170,7 +170,7 @@ export default function Sheet({ id, user, isMaster, install, onNav, onTheme, lef
             <div className="drawer-actions">
               <small>Ações</small>
               <button type="button" onClick={exportJson}><Icon name="exportar" size={28} /><span>Exportar (JSON)</span></button>
-              {canEdit ? <button type="button" onClick={() => fileRef.current?.click()}><Icon name="importar" size={28} /><span>Importar (JSON)</span></button> : null}
+              {canEdit && isMaster ? <button type="button" onClick={() => fileRef.current?.click()}><Icon name="importar" size={28} /><span>Importar (JSON)</span></button> : null}
               {canEdit && !char.is_npc ? <button type="button" onClick={() => { setModal('share'); setMenu(false); }}><Icon name="link" size={28} /><span>Link de leitura</span></button> : null}
               {!install.installed ? <button type="button" onClick={() => { setModal('install'); setMenu(false); }}><Icon name="instalar" size={28} /><span>Instalar app</span></button> : null}
               <button type="button" onClick={() => onNav('home')}><Icon name="voltar" size={28} /><span>Voltar às fichas</span></button>
@@ -181,7 +181,7 @@ export default function Sheet({ id, user, isMaster, install, onNav, onTheme, lef
       ) : null}
 
       <main className="page">
-        {char.is_npc ? <div className="notice">NPC — {isMaster ? 'só você (mestre) edita.' : 'compartilhado pelo mestre, somente leitura.'}</div> : null}
+        {char.is_npc ? <div className="notice">{isMaster ? `${npcKind(draft.data).label} — só você (mestre) edita.` : 'NPC — compartilhado pelo mestre, somente leitura.'}</div> : null}
         {errors.length ? <div className="notice warn">{errors.join(' ')}</div> : null}
         {body}
       </main>

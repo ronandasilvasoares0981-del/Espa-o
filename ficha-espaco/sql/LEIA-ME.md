@@ -28,3 +28,13 @@ Re-execute `06_cartas.sql`: adiciona `pity_lendario`, `access`, `tarot_card_acce
 ## Atualização v11
 Re-execute `05_sistema.sql` (tipo/categoria da loja; recria `shop_overview` e `buy_item`) e depois `06_cartas.sql` (garantia de Mítico).
 Garantia visível/secreta por carta (`pity_visivel`): basta re-executar `06_cartas.sql`.
+
+## Atualização v12 (segurança)
+Já instalou antes? Re-execute `04`, `05` e `06`, nesta ordem. Fecha para quem não fez login as funções do app e impede que um jogador chame `sys_draw_one` para forçar um Lendário.
+O `02` agora traz a mesma proteção de campos do `05`, então rodá-lo de novo não a desfaz mais. Sempre que rodar o `05`, rode o `06` em seguida.
+
+## Atualização v13 (só o mestre altera o que já foi colocado)
+Publique primeiro a versão nova do site e depois re-execute `05` e `06`, nesta ordem. Equipamentos, skills, talentos e mutações: o player adiciona, mas só o mestre edita, reordena ou remove. Skill e talento novos do player nascem no rank F, e ficha criada ou importada por player começa com barras e atributos padrão.
+
+## Atualização v14 (nível e XP)
+Publique primeiro a versão nova do site e depois re-execute `05` e `06`, nesta ordem (as mesmas da v13: uma vez só vale para as duas). Cria `give_xp` e protege `level` e `xp`, que só o mestre altera. Fichas antigas começam no nível 1 com 0 XP. Antes disso, o site avisa que o banco ainda não conhece nível e XP.

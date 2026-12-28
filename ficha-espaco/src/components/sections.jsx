@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { effectiveAttrs, effectiveBars, ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
+import { effectiveAttrs, effectiveBars, ATTRS, BAR_SPECIALS, CATEGORIES, LISTS, LOCKED_LISTS, RANKS, shownBars, stepBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
 import { QUICK_DICE, attrExpr, quickExpr } from '../lib/dice.js';
 import { LANGS } from '../lib/translit.js';
 import { canvasToBlob, downloadCanvas, printCanvas } from '../lib/card.js';
 import { Btn, Empty, Field, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import PhotoBox from './PhotoBox.jsx';
+import XpBar from './XpBar.jsx';
 import CardCanvas, { cardState } from './CardCanvas.jsx';
 import { uploadPhoto } from '../lib/image.js';
 import { cardArt, roman } from '../lib/tarot.js';
@@ -34,7 +35,7 @@ export function BarMeter({ def, bar, compact, pctOnly, effects }) {
   }
   return (
     <div className={`bar bar-img tone-${def.tone}${compact ? ' bar-compact' : ''}`}>
-      <img className={`bar-ico${buffWin ? ' bar-ico-buff' : ''}`} src={buffWin ? `${BASE}${fxPath(buffWin.icon)}` : `${BASE}Bar/${def.key}/${barImageIndex({ ...bar, state: special }, def.inverted)}.webp`} alt="" aria-hidden="true" draggable="false" />
+      <img className={`bar-ico${buffWin ? ' bar-ico-buff' : ''}`} src={buffWin ? `${BASE}${fxPath(buffWin.icon)}` : def.icon ? `${BASE}${def.icon}` : `${BASE}Bar/${def.key}/${barImageIndex({ ...bar, state: special }, def.inverted)}.webp`} alt="" aria-hidden="true" draggable="false" />
       <div className="bar-body">
         <div className="bar-top"><span>{def.label}{special ? <em className="bar-state"> · {BAR_SPECIALS[def.key][special]}</em> : buffWin ? <em className="bar-state bar-state-buff"> · {buffWin.name}</em> : null}</span><strong>{pctOnly ? `${p}%` : `${bar.cur}/${bar.max}`}</strong></div>
         <div className="meter" role="meter" aria-label={def.label} aria-valuemin={0} aria-valuemax={pctOnly ? 100 : bar.max} aria-valuenow={pctOnly ? p : bar.cur}><i style={{ width: `${Math.max(0, p)}%` }} /></div>
@@ -43,21 +44,23 @@ export function BarMeter({ def, bar, compact, pctOnly, effects }) {
   );
 }
 
-export function BarControl({ def, bar, canEdit, onChange, effects }) {
+/** cap = máximo real (com os estados); sem ele vale o máximo base. */
+export function BarControl({ def, bar, canEdit, onChange, effects, cap = bar.max }) {
   const num = (v) => (v === '' ? 0 : Math.floor(Number(v)) || 0);
+  const min = def.optional ? 0 : BAR_MIN;
   return (
     <div className="card bar-card">
-      <BarMeter def={def} bar={bar} effects={effects} />
+      <BarMeter def={def} bar={{ ...bar, cur: Math.min(bar.cur, cap), max: cap }} effects={effects} />
       {canEdit ? (
         <>
           <div className="steps">
             {STEPS.map((s) => (
-              <Btn key={s} size="sm" onClick={() => onChange(adjustBar(bar, s))} aria-label={`${def.label} ${s > 0 ? '+' : ''}${s}`}>{s > 0 ? `+${s}` : s}</Btn>
+              <Btn key={s} size="sm" onClick={() => onChange(stepBar(def.key, bar, s, cap))} aria-label={`${def.label} ${s > 0 ? '+' : ''}${s}`}>{s > 0 ? `+${s}` : s}</Btn>
             ))}
           </div>
           <div className="row">
             <label className="mini"><span>Atual</span>
-              <input className="input" type="number" value={bar.cur} onChange={(e) => onChange({ ...bar, cur: Math.min(Math.max(BAR_MIN, num(e.target.value)), bar.max) })} /></label>
+              <input className="input" type="number" value={bar.cur} onChange={(e) => onChange({ ...bar, cur: Math.min(Math.max(min, num(e.target.value)), cap) })} /></label>
             <label className="mini"><span>Máximo</span>
               <input className="input" type="number" min="0" value={bar.max} onChange={(e) => onChange(setBarMax(bar, num(e.target.value)))} /></label>
           </div>
@@ -125,6 +128,7 @@ export function Overview({ ctx }) {
           <span className="badge">{cat.icon} {cat.label}</span>
           <h2 className="display">{d.info.name || 'Sem nome'}</h2>
           <p className="muted">{[d.info.race || cat.race, d.info.rank, d.info.professions].filter(Boolean).join(' · ') || 'Preencha as informações pessoais'}</p>
+          <XpBar data={d} />
           <div className="chips"><span className="chip coin">🪙 {d.coins} moedas</span></div>
           <div className="chips"><EffectChips effects={d.effects} /></div>
         </div>
@@ -144,7 +148,7 @@ export function Overview({ ctx }) {
       <div className="grid2">
         <div className="card stack-s">
           <h3>Sistema {isMaster ? '' : <small className="muted">(barras em %)</small>}</h3>
-          {BARS.map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} compact pctOnly={!isMaster} effects={d.effects} />)}
+          {shownBars(ebars).map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} compact pctOnly={!isMaster} effects={d.effects} />)}
           <div className="attr-compact">
             {ATTRS.map((a) => (
               <button type="button" key={a.key} className="attr-pill" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))} title={`Rolar 1d20 + ${a.label}`}>
@@ -338,8 +342,34 @@ function ItemRow({ def, item, index, total, canEdit, userId, onPatch, onMove, on
   );
 }
 
+/** Player adicionando em lista travada: preenche tudo antes, porque depois só o mestre altera. */
+function AddItemForm({ def, userId, onAdd }) {
+  const [item, setItem] = useState(() => newItem(def.key));
+  const patch = (p) => setItem((x) => ({ ...x, ...p }));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!item.name.trim()) return;
+    onAdd({ ...item, name: item.name.trim() });
+    setItem(newItem(def.key));
+  };
+  return (
+    <form className="item card" onSubmit={submit} aria-label={`Adicionar em ${def.label}`}>
+      <div className="item-head">
+        <input className="input item-name" placeholder={`${def.one} — nome`} value={item.name} onChange={(e) => patch({ name: e.target.value })} aria-label="Nome" />
+        {def.extra ? <input className="input item-extra" placeholder={def.extra} value={item.extra} onChange={(e) => patch({ extra: e.target.value })} aria-label={def.extra} /> : null}
+      </div>
+      {def.photo ? <ItemPhoto item={item} canEdit userId={userId} onPatch={patch} /> : null}
+      <textarea className="input" rows={2} placeholder="Descrição" value={item.desc} onChange={(e) => patch({ desc: e.target.value })} aria-label="Descrição" />
+      <p className="hint">🔒 Confira antes: depois de adicionar, só o mestre pode editar ou remover.{def.rank ? ' Começa no rank F.' : ''}</p>
+      <div className="row end"><Btn variant="primary" type="submit" disabled={!item.name.trim()}>+ Adicionar</Btn></div>
+    </form>
+  );
+}
+
 export function ListSection({ ctx, listKey }) {
-  const { draft, canEdit, updateData, userId } = ctx;
+  const { draft, canEdit, isMaster, updateData, userId } = ctx;
+  const locked = !isMaster && LOCKED_LISTS.includes(listKey);
+  const canManage = canEdit && !locked;
   const toast = useToast();
   const def = LISTS.find((l) => l.key === listKey);
   const items = draft.data.lists[listKey] || [];
@@ -356,18 +386,19 @@ export function ListSection({ ctx, listKey }) {
       <div className="card row wrap">
         <h3 className="grow">{def.label} <span className="muted">({items.length})</span></h3>
         <input className="input search" type="search" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Buscar em ${def.label}`} />
-        {canEdit ? <Btn variant="primary" onClick={() => { setQ(''); setList((a) => [...a, newItem(listKey)]); }}>+ {def.one}</Btn> : null}
+        {canManage ? <Btn variant="primary" onClick={() => { setQ(''); setList((a) => [...a, newItem(listKey)]); }}>+ {def.one}</Btn> : null}
       </div>
       {shown.length ? (
         <ul className="list">
           {shown.map(({ it, i }) => (
-            <ItemRow key={it.id} def={def} item={it} index={i} total={items.length} canEdit={canEdit} userId={userId}
+            <ItemRow key={it.id} def={def} item={it} index={i} total={items.length} canEdit={canManage} userId={userId}
               onPatch={(p) => setList((a) => a.map((x, k) => (k === i ? { ...x, ...p } : x)))}
               onMove={(dir) => setList((a) => moveItem(a, i, dir))}
               onRemove={() => remove(i)} />
           ))}
         </ul>
       ) : <Empty>{items.length ? 'Nada encontrado.' : `Nenhum item em ${def.label} ainda.`}</Empty>}
+      {canEdit && locked ? <AddItemForm def={def} userId={userId} onAdd={(it) => { setQ(''); setList((a) => [...a, it]); }} /> : null}
     </div>
   );
 }
