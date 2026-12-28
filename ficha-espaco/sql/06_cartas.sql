@@ -337,3 +337,12 @@ begin
     from public.tarot_cards c where public.card_allowed(c.id, p_char)), '[]'::jsonb);
 end $$;
 grant execute on function public.card_grimoire(uuid) to authenticated;
+
+-- ---------- permissões ----------
+-- As funções internas (sys_*) não podem ser chamadas pelo app: com sys_draw_one daria para forçar um Lendário.
+-- "revoke ... from public" não basta no Supabase, que libera cada função direto para anon e authenticated.
+revoke execute on function public.sys_note(text, text), public.sys_card_buff(jsonb, text, text, jsonb, integer, text),
+  public.sys_apply_part(jsonb, text, text, text, jsonb, integer, text), public.sys_draw_one(uuid, uuid, text),
+  public.card_allowed(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.draw_card(uuid, uuid), public.draw_cards(uuid, uuid, integer),
+  public.card_odds(uuid, uuid), public.card_grimoire(uuid) from public, anon;

@@ -145,6 +145,11 @@ grant execute on function public.leave_party(uuid)                to authenticat
 grant execute on function public.party_roster(uuid)               to authenticated;
 grant execute on function public.get_shared_character(text)       to anon, authenticated;
 
+-- O Supabase libera toda função nova para "anon" (sem login); aqui só o link de leitura fica aberto
+revoke execute on function public.list_players(), public.set_bars(uuid, jsonb), public.list_invitable(),
+  public.invite_to_party(uuid, uuid), public.respond_invite(uuid, boolean), public.master_decide_npc(uuid, boolean),
+  public.leave_party(uuid), public.party_roster(uuid) from public, anon;
+
 -- Realtime
 do $$
 declare t text;

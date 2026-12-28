@@ -21,23 +21,37 @@ returns setof uuid language sql stable security definer set search_path = public
 $$;
 
 -- Gatilho: sobe a revisão, atualiza updated_at e impede que player mude dono/tipo
+-- nem as chaves que só o mestre altera (igual ao 05: assim, rodar este arquivo de novo não desfaz a proteção)
 create or replace function public.characters_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  priv boolean := public.is_master() or coalesce(current_setting('app.system_write', true), '') = '1';
+  keys text[] := array['bars','attrs','attrMax','effects','coins','inventory'];
 begin
-  if tg_op = 'UPDATE' then
-    new.rev := old.rev + 1;
-    new.updated_at := now();
-    new.created_at := old.created_at;
-    if not public.is_master() then
-      new.owner_id := old.owner_id;
-      new.is_npc   := old.is_npc;
+  if tg_op = 'INSERT' then
+    if not priv then
+      new.data := coalesce(new.data, '{}'::jsonb) - array['effects','coins','inventory'];
     end if;
+    return new;
+  end if;
+
+  new.rev := old.rev + 1;
+  new.updated_at := now();
+  new.created_at := old.created_at;
+  if not public.is_master() then
+    new.owner_id := old.owner_id;
+    new.is_npc   := old.is_npc;
+  end if;
+  if not priv then
+    new.data := (coalesce(new.data, '{}'::jsonb) - keys) || jsonb_strip_nulls(jsonb_build_object(
+      'bars', old.data->'bars', 'attrs', old.data->'attrs', 'attrMax', old.data->'attrMax',
+      'effects', old.data->'effects', 'coins', old.data->'coins', 'inventory', old.data->'inventory'));
   end if;
   return new;
 end $$;
 
 drop trigger if exists characters_guard_trg on public.characters;
-create trigger characters_guard_trg before update on public.characters
+create trigger characters_guard_trg before insert or update on public.characters
   for each row execute function public.characters_guard();
 
 -- ---------------- RLS ----------------

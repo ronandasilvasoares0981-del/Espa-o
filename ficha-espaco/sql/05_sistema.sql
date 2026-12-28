@@ -351,6 +351,11 @@ grant execute on function public.buy_item(uuid, uuid, integer)       to authenti
 grant execute on function public.draw_card(uuid, uuid)               to authenticated;
 grant execute on function public.use_evolution(uuid, text, text)     to authenticated;
 
+-- Sem login ninguém compra, sorteia ou evolui
+revoke execute on function public.set_system(uuid, jsonb), public.shop_overview(uuid), public.buy_item(uuid, uuid, integer),
+  public.draw_card(uuid, uuid), public.use_evolution(uuid, text, text) from public, anon;
+revoke execute on function public.sys_inv_add(jsonb, jsonb), public.characters_guard() from public, anon, authenticated;
+
 -- Realtime
 do $$
 declare t text;
