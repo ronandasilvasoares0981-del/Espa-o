@@ -131,18 +131,30 @@ export function subscribe(name, specs, cb) {
 export const setSystem = async (id, patch) => ok(await supabase.rpc('set_system', { p_id: id, p_patch: patch }));
 
 // Sem o sql/05 novo, a função não existe ou ignora o nível: melhor avisar do que fingir que salvou.
-const OLD_SQL = 'O banco ainda não conhece nível e XP. Rode de novo os arquivos sql/05 e sql/06 no Supabase.';
+const OLD_SQL = 'O banco ainda não conhece nível, XP e pontos. Rode de novo os arquivos sql/05 e sql/06 no Supabase.';
 /** Soma (ou tira) XP de uma ou mais fichas de uma vez. Devolve as fichas mudadas. */
 export async function giveXp(ids, amount) {
   const res = await supabase.rpc('give_xp', { p_ids: ids, p_amount: amount });
   if (res.error?.code === 'PGRST202') throw new Error(OLD_SQL);
   return ok(res) || [];
 }
-export async function setLevel(id, { level, xp }) {
-  const row = await setSystem(id, { level, xp });
-  if (row?.data?.level !== level) throw new Error(OLD_SQL);
+const same = (a, b) => (a && typeof a === 'object' ? Object.keys(a).every((k) => same(a[k], b?.[k])) : a === b);
+/** set_system que confere a resposta: o banco antigo aceita a chamada, mas ignora o que não conhece. */
+export async function setSystemStrict(id, patch) {
+  const row = await setSystem(id, patch);
+  if (!same(patch, row?.data)) throw new Error(OLD_SQL);
   return row;
 }
+export const setLevel = (id, { level, xp }) => setSystemStrict(id, { level, xp });
+
+// ---------- erros do site (mestre) ----------
+export async function listErrors() {
+  const res = await supabase.from('client_errors').select('*').order('last_at', { ascending: false }).limit(100);
+  if (res.error && /client_errors/.test(res.error.message)) throw new Error('Rode o arquivo sql/09_erros.sql no Supabase para ativar esta lista.');
+  return ok(res) || [];
+}
+/** Apaga até a data do erro mais novo que está na tela: o que chegou depois continua na lista. */
+export const clearErrors = async (until) => ok(await supabase.from('client_errors').delete().lte('last_at', until));
 
 // ---------- loja ----------
 export const shopOverview = async (charId) => ok(await supabase.rpc('shop_overview', { p_char: charId }));

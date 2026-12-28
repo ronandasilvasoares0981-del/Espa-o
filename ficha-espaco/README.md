@@ -24,7 +24,19 @@ Precisa do SQL novo: rode de novo `05` e `06` (v14 do `sql/LEIA-ME.md`).
 - **Na ficha** (Sistema, aba Status): dar ou tirar XP, "Subir nível" quando a barra enche (o XP que sobra continua) e "Corrigir nível".
 - **No combate:** "XP do grupo" dá XP só aos players da fila, o mesmo para cada um ou um total dividido, com "Desfazer".
 - A tabela é a do RPG Multiversal (`src/lib/level.js`): 500 XP para sair do nível 1, 1.630 do 2, 2.770 do 3… até o nível 500.
-- Subir de nível não muda atributos nem barras sozinho: o mestre decide o que o personagem ganha.
+- Subir de nível não muda atributos nem barras sozinho: ele dá pontos, abaixo.
+
+## Pontos por nível
+Também precisa do SQL novo (v15). Fica na ficha, em Sistema, aba **Pontos**. O jogador vê e só o mestre mexe.
+
+- Cada nível dá **1 ponto de Atributo** e **1 de Upgrade**. O mestre clica em "Somar os pontos" quando o nível sobe.
+- Ponto de Atributo soma 1 em Físico, Foco ou Mental, até o máximo. Ponto de Upgrade sobe o rank de skills e talentos.
+- Total de Upgrade por rank: F 0, E e D 1, C e B 2, A 3, S 5. Para melhorar, paga só a diferença.
+- Os números ficam em `src/lib/points.js`. Em "Editar" dá para mudar quanto uma ficha ganha por nível e corrigir os totais.
+
+## Aviso de versão nova e lista de erros
+- Quem está com o site aberto vê "Nova versão do site disponível" até 5 minutos depois de uma publicação. O site nunca recarrega sozinho.
+- **Painel do Mestre, aba Erros:** o que quebrou na tela de alguém, com a página, a pessoa e o aparelho. Precisa do `sql/09_erros.sql`. E-mails, chaves e links de leitura são tirados do texto antes de guardar.
 
 ## Combate, bosses e Escudo (trazidos do RPG Multiversal)
 Não precisa de SQL novo (menos o XP, acima).
