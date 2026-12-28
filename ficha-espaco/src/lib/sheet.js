@@ -114,6 +114,30 @@ export const stripProtected = (data) => {
 };
 export const sameUnprotected = (a, b) => JSON.stringify(stripProtected(a)) === JSON.stringify(stripProtected(b));
 
+// Listas em que o player só adiciona: depois de colocado, só o mestre edita, reordena ou remove (o servidor garante)
+export const LOCKED_LISTS = ['equipamentos', 'skills', 'talentos', 'mutacoes'];
+const listOf = (data, k) => (Array.isArray(data?.lists?.[k]) ? data.lists[k] : []);
+/** Igual a sameUnprotected, mas ignora também as listas travadas (visão do player). */
+export const samePlayerData = (a, b) => {
+  const strip = (d) => {
+    const lists = { ...(d?.lists || {}) };
+    LOCKED_LISTS.forEach((k) => delete lists[k]);
+    return { ...d, lists };
+  };
+  return sameUnprotected(strip(a), strip(b));
+};
+/** Listas do player após receber as do servidor: valem as do servidor + o que ele acabou de adicionar e ainda não foi enviado.
+ *  `known` é a versão já enviada/recebida antes: item que estava nela e sumiu do servidor foi removido pelo mestre. */
+export const mergeLockedLists = (server, draft, known) => {
+  const lists = { ...draft.lists };
+  LOCKED_LISTS.forEach((k) => {
+    const srv = listOf(server, k);
+    const seen = new Set([...srv, ...listOf(known, k)].map((x) => x?.id));
+    lists[k] = [...srv, ...listOf(draft, k).filter((x) => !seen.has(x.id))];
+  });
+  return lists;
+};
+
 /** Porcentagem inteira (0–100) que o player enxerga no lugar do valor real. */
 /** % com sinal (pode ser 0 ou negativo quando a barra passa de 0; no máximo 100). */
 export const pctSigned = (cur, max) => (max > 0 ? Math.min(100, Math.round((cur / max) * 100)) || 0 : 0);

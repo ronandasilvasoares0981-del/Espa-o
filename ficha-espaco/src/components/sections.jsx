@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { effectiveAttrs, effectiveBars, ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
+import { effectiveAttrs, effectiveBars, ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, LOCKED_LISTS, RANKS, adjustBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
 import { QUICK_DICE, attrExpr, quickExpr } from '../lib/dice.js';
 import { LANGS } from '../lib/translit.js';
 import { canvasToBlob, downloadCanvas, printCanvas } from '../lib/card.js';
@@ -338,8 +338,34 @@ function ItemRow({ def, item, index, total, canEdit, userId, onPatch, onMove, on
   );
 }
 
+/** Player adicionando em lista travada: preenche tudo antes, porque depois só o mestre altera. */
+function AddItemForm({ def, userId, onAdd }) {
+  const [item, setItem] = useState(() => newItem(def.key));
+  const patch = (p) => setItem((x) => ({ ...x, ...p }));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!item.name.trim()) return;
+    onAdd({ ...item, name: item.name.trim() });
+    setItem(newItem(def.key));
+  };
+  return (
+    <form className="item card" onSubmit={submit} aria-label={`Adicionar em ${def.label}`}>
+      <div className="item-head">
+        <input className="input item-name" placeholder={`${def.one} — nome`} value={item.name} onChange={(e) => patch({ name: e.target.value })} aria-label="Nome" />
+        {def.extra ? <input className="input item-extra" placeholder={def.extra} value={item.extra} onChange={(e) => patch({ extra: e.target.value })} aria-label={def.extra} /> : null}
+      </div>
+      {def.photo ? <ItemPhoto item={item} canEdit userId={userId} onPatch={patch} /> : null}
+      <textarea className="input" rows={2} placeholder="Descrição" value={item.desc} onChange={(e) => patch({ desc: e.target.value })} aria-label="Descrição" />
+      <p className="hint">🔒 Confira antes: depois de adicionar, só o mestre pode editar ou remover.{def.rank ? ' Começa no rank F.' : ''}</p>
+      <div className="row end"><Btn variant="primary" type="submit" disabled={!item.name.trim()}>+ Adicionar</Btn></div>
+    </form>
+  );
+}
+
 export function ListSection({ ctx, listKey }) {
-  const { draft, canEdit, updateData, userId } = ctx;
+  const { draft, canEdit, isMaster, updateData, userId } = ctx;
+  const locked = !isMaster && LOCKED_LISTS.includes(listKey);
+  const canManage = canEdit && !locked;
   const toast = useToast();
   const def = LISTS.find((l) => l.key === listKey);
   const items = draft.data.lists[listKey] || [];
@@ -356,18 +382,19 @@ export function ListSection({ ctx, listKey }) {
       <div className="card row wrap">
         <h3 className="grow">{def.label} <span className="muted">({items.length})</span></h3>
         <input className="input search" type="search" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Buscar em ${def.label}`} />
-        {canEdit ? <Btn variant="primary" onClick={() => { setQ(''); setList((a) => [...a, newItem(listKey)]); }}>+ {def.one}</Btn> : null}
+        {canManage ? <Btn variant="primary" onClick={() => { setQ(''); setList((a) => [...a, newItem(listKey)]); }}>+ {def.one}</Btn> : null}
       </div>
       {shown.length ? (
         <ul className="list">
           {shown.map(({ it, i }) => (
-            <ItemRow key={it.id} def={def} item={it} index={i} total={items.length} canEdit={canEdit} userId={userId}
+            <ItemRow key={it.id} def={def} item={it} index={i} total={items.length} canEdit={canManage} userId={userId}
               onPatch={(p) => setList((a) => a.map((x, k) => (k === i ? { ...x, ...p } : x)))}
               onMove={(dir) => setList((a) => moveItem(a, i, dir))}
               onRemove={() => remove(i)} />
           ))}
         </ul>
       ) : <Empty>{items.length ? 'Nada encontrado.' : `Nenhum item em ${def.label} ainda.`}</Empty>}
+      {canEdit && locked ? <AddItemForm def={def} userId={userId} onAdd={(it) => { setQ(''); setList((a) => [...a, it]); }} /> : null}
     </div>
   );
 }

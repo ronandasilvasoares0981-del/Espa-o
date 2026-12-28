@@ -284,3 +284,23 @@ test('imagens das barras existem em public/Bar/<barra>/<n>.webp', () => {
     for (const n of idx) assert.ok(existsSync(`public/Bar/${b.key}/${n}.webp`), `${b.key}/${n}`);
   }
 });
+
+// ---------- listas travadas (player só adiciona) ----------
+import { mergeLockedLists, samePlayerData } from '../src/lib/sheet.js';
+const withLists = (lists) => ({ info: { name: 'A' }, lists });
+const sk = (id, name = id) => ({ id, name });
+
+test('listas travadas: vale o servidor, e o item ainda não enviado continua', () => {
+  const known = withLists({ skills: [sk('a'), sk('b')] });
+  const server = withLists({ skills: [sk('a', 'editada pelo mestre')] }); // mestre editou a e removeu b
+  const draft = withLists({ skills: [sk('a'), sk('b'), sk('novo')], anotacoes: [sk('n')] });
+  const out = mergeLockedLists(server, draft, known);
+  assert.deepEqual(out.skills, [sk('a', 'editada pelo mestre'), sk('novo')]);
+  assert.deepEqual(out.anotacoes, [sk('n')]);
+});
+
+test('samePlayerData ignora só as listas travadas', () => {
+  const a = withLists({ skills: [], anotacoes: [] });
+  assert.equal(samePlayerData(a, withLists({ skills: [sk('x')], anotacoes: [] })), true);
+  assert.equal(samePlayerData(a, withLists({ skills: [], anotacoes: [sk('x')] })), false);
+});

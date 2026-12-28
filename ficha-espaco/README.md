@@ -8,7 +8,7 @@ React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) ·
 - **Barras** (atual/máximo, botões −10…+10): Insanidade 0/100, Sangue 30/30, Mana 10/10, Resistência 15/15.
 - **Atributos** Físico, Foco e Mental, com − / + e botão d20 (1d20 + atributo). Não há nível nem XP.
 - **Dados**: `1d20+Físico+2`, `2d6+1d4`, `2d20kh1` (vantagem), `2d20kl1` (desvantagem), botões d4…d100, crítico/falha crítica no d20, histórico e atalhos salvos por ficha.
-- **Listas**: Equipamentos, Skills, Talentos, Mutações, Anotações e Histórico (adicionar, editar na hora, ▲▼, busca, “Desfazer” ao remover).
+- **Listas**: Equipamentos, Skills, Talentos, Mutações, Anotações e Histórico (adicionar, editar na hora, ▲▼, busca, “Desfazer” ao remover). Em Equipamentos, Skills, Talentos e Mutações o jogador só adiciona: **depois de colocado, só o mestre edita, reordena ou remove**, e skill/talento novo do jogador nasce no rank F. Anotações e Histórico continuam livres.
 - **Cartão universal** (um único modelo): título editável na faixa do topo, foto com moldura, nome e nome no idioma escolhido (japonês, coreano, chinês, russo, árabe, grego ou nenhum), Rank/Hierarquia, dados, código de barras, cores personalizáveis, baixar PNG e imprimir/PDF.
 - **Fotos** (2 por ficha, moldura 7:10): redução e compressão no navegador, envio ao Storage, “Ajustar” com arrastar e zoom (vale na ficha e no cartão).
 - **Mestre**: vê e edita todas as fichas; histórico completo de dados ao vivo; cria NPCs; compartilha NPCs com um ou vários players (eles só leem); painel de combate (iniciativa, rodadas, turnos e barras de vários personagens).
@@ -62,7 +62,7 @@ tests/                node --test
 **Sistema** (menu da ficha) tem 4 abas: Status, Inventário, Loja e Cartas.
 
 - **Status:** o jogador vê só **%** (ex.: 500 de 1000 = 50%). O mestre vê e edita o valor real (500/1000), os atributos (com máximo), o **Estado atual** (BUFF/DEBUFF: fraqueza, veneno…) e as **moedas** de cada ficha.
-- **Quem edita o quê:** barras, atributos, estados, moedas e inventário só mudam pelo mestre (ou por compra/carta). Isso é garantido no servidor (trigger `characters_guard`): se o jogador tentar gravar esses campos, são revertidos.
+- **Quem edita o quê:** barras, atributos, estados, moedas e inventário só mudam pelo mestre (ou por compra/carta). Isso é garantido no servidor (trigger `characters_guard`): se o jogador tentar gravar esses campos, são revertidos. O mesmo gatilho trava o que já foi colocado em Equipamentos, Skills, Talentos e Mutações.
 - **Loja** (Painel do Mestre → Loja): o mestre cadastra itens com preço, **estoque total** e **limite por jogador** (vazio = ilimitado). O jogador compra com as moedas que o mestre deu à ficha dele.
 - **Cartas** (Painel do Mestre → Cartas): o mestre cadastra cada carta (número, nome, preço) e suas **recompensas** com raridade (comum, incomum, raro, épico, lendário) e peso. O sorteio é ponderado: quanto menor o peso, mais difícil. O painel mostra a chance de cada recompensa. Tipos: nada, moedas, item, buff, habilidade e evolução.
 - **Evolução:** da carta nº 4 (The Earth) em diante são cartas de evolução. A recompensa vira um item no inventário; o jogador usa em uma skill/talento (ex.: rank F → E). Só funciona se a skill estiver no rank de origem.

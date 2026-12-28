@@ -1,10 +1,10 @@
 // Carrega uma ficha, salva sozinho (700 ms), protege contra sobrescrever alterações de outras pessoas
 // (bloqueio otimista por "rev") e acompanha mudanças em tempo real.
 // Dados do Sistema (barras, atributos, estados, moedas, inventário) só o mestre altera: quando só eles mudam,
-// a ficha de quem está editando recebe a novidade sem perguntar nada.
+// a ficha de quem está editando recebe a novidade sem perguntar nada. Para o player, o mesmo vale para as listas travadas.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCharacter, saveCharacter, setSystem as rpcSetSystem, subscribe } from './api.js';
-import { normalizeSheet, pickProtected, sameUnprotected } from './sheet.js';
+import { mergeLockedLists, normalizeSheet, pickProtected, samePlayerData, sameUnprotected } from './sheet.js';
 
 const CACHE_KEY = 'ficha:last';
 export const SAVE_DELAY = 700;
@@ -22,6 +22,7 @@ export function useCharacter(id, { userId, isMaster }) {
 
   const canEdit = Boolean(st.char && !st.offline && (isMaster || (st.char.owner_id === userId && !st.char.is_npc)));
   r.current.canEdit = canEdit;
+  r.current.isMaster = isMaster;
 
   const apply = useCallback((row) => {
     const c = r.current;
@@ -35,13 +36,21 @@ export function useCharacter(id, { userId, isMaster }) {
     setSt((s) => ({ ...s, loading: false, char: c.char, draft: c.draft, conflict: null, status: 'idle', notFound: false, error: '' }));
   }, []);
 
-  // Mescla só os dados protegidos (Sistema) na ficha que está sendo editada
+  // O que vem sempre do servidor: dados do Sistema e, para o player, as listas travadas
+  const fromServer = (row, known) => {
+    const c = r.current;
+    const data = normalizeSheet(row.data, row.category);
+    return { ...pickProtected(data), ...(c.isMaster ? {} : { lists: mergeLockedLists(data, c.draft.data, known) }) };
+  };
+  const sameFree = (a, b) => (r.current.isMaster ? sameUnprotected(a, b) : samePlayerData(a, b));
+
+  // Mescla só os dados protegidos na ficha que está sendo editada
   const mergeProtected = useCallback((row) => {
     const c = r.current;
+    c.draft = { ...c.draft, data: { ...c.draft.data, ...fromServer(row, c.base?.data) } };
     c.rev = row.rev;
     c.base = { category: row.category, data: row.data };
     c.char = { ...(c.char || {}), ...row };
-    c.draft = { ...c.draft, data: { ...c.draft.data, ...pickProtected(normalizeSheet(row.data, row.category)) } };
     setSt((s) => ({ ...s, char: c.char, draft: c.draft }));
   }, []);
 
@@ -50,7 +59,7 @@ export function useCharacter(id, { userId, isMaster }) {
     const c = r.current;
     if (!row || row.rev <= c.rev) return;
     if (!c.dirty && !c.saving) { apply(row); return; }
-    if (c.base && row.category === c.base.category && sameUnprotected(row.data, c.base.data)) { mergeProtected(row); return; }
+    if (c.base && row.category === c.base.category && sameFree(row.data, c.base.data)) { mergeProtected(row); return; }
     c.conflict = { server: row };
     setSt((s) => ({ ...s, conflict: { server: row } }));
   }, [apply, mergeProtected]);
@@ -104,7 +113,7 @@ export function useCharacter(id, { userId, isMaster }) {
           c.rev = server.rev; // alguém salvou exatamente o mesmo conteúdo
           c.base = { category: server.category, data: server.data };
           setStatus('saved');
-        } else if (c.base && server.category === c.base.category && sameUnprotected(server.data, c.base.data)) {
+        } else if (c.base && server.category === c.base.category && sameFree(server.data, c.base.data)) {
           mergeProtected(server); // só o Sistema mudou: segue em frente e tenta salvar de novo
           c.dirty = true;
         } else {
@@ -118,8 +127,8 @@ export function useCharacter(id, { userId, isMaster }) {
         c.base = { category: res.row.category, data: res.row.data };
         cacheSheet({ id, category: res.row.category, name: res.row.name, data: res.row.data });
         // o servidor mantém os dados do Sistema: traz de volta para a tela caso o player tenha tentado mexer
-        const prot = pickProtected(normalizeSheet(res.row.data, res.row.category));
-        if (JSON.stringify(prot) !== JSON.stringify(pickProtected(c.draft.data))) {
+        const prot = fromServer(res.row, snap.data);
+        if (Object.keys(prot).some((k) => JSON.stringify(prot[k]) !== JSON.stringify(c.draft.data[k]))) {
           c.draft = { ...c.draft, data: { ...c.draft.data, ...prot } };
           setSt((s) => ({ ...s, draft: c.draft }));
         }
@@ -197,11 +206,12 @@ export function useCharacter(id, { userId, isMaster }) {
     if (!server) return;
     if (choice === 'load') apply(server);
     else {
+      if (!c.isMaster) c.draft = { ...c.draft, data: { ...c.draft.data, ...fromServer(server, c.base?.data) } };
       c.rev = server.rev;
       c.base = { category: server.category, data: server.data };
       c.conflict = null;
       c.dirty = true;
-      setSt((s) => ({ ...s, conflict: null }));
+      setSt((s) => ({ ...s, conflict: null, draft: c.draft }));
       flush();
     }
   }, [apply, flush]);

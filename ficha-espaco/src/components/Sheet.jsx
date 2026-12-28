@@ -170,7 +170,7 @@ export default function Sheet({ id, user, isMaster, install, onNav, onTheme, lef
             <div className="drawer-actions">
               <small>Ações</small>
               <button type="button" onClick={exportJson}><Icon name="exportar" size={28} /><span>Exportar (JSON)</span></button>
-              {canEdit ? <button type="button" onClick={() => fileRef.current?.click()}><Icon name="importar" size={28} /><span>Importar (JSON)</span></button> : null}
+              {canEdit && isMaster ? <button type="button" onClick={() => fileRef.current?.click()}><Icon name="importar" size={28} /><span>Importar (JSON)</span></button> : null}
               {canEdit && !char.is_npc ? <button type="button" onClick={() => { setModal('share'); setMenu(false); }}><Icon name="link" size={28} /><span>Link de leitura</span></button> : null}
               {!install.installed ? <button type="button" onClick={() => { setModal('install'); setMenu(false); }}><Icon name="instalar" size={28} /><span>Instalar app</span></button> : null}
               <button type="button" onClick={() => onNav('home')}><Icon name="voltar" size={28} /><span>Voltar às fichas</span></button>
