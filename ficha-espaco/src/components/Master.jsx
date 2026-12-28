@@ -101,6 +101,7 @@ function SheetsTab({ user, data, onOpen }) {
                     <p className="muted">{c.is_npc ? 'Do mestre' : `Player: ${d.info.player || '—'}`}</p>
                     <div className="mini-bars">
                       {shownBars(eb).map((b) => <span key={b.key} className={`mb tone-${b.tone}`} title={b.label}>{eb[b.key].cur}/{eb[b.key].max}</span>)}
+                      <span className="mb lvl" title="Nível">Nv {d.level}</span>
                       <span className="mb" title="Soma dos atributos">Atributos {totalAttrs(d)}</span>
                       <span className="mb coin" title="Moedas">🪙 {d.coins}</span>
                     </div>

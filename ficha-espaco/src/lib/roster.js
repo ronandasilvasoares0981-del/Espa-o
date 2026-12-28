@@ -1,5 +1,6 @@
 // Busca, filtro e ordem das fichas no painel do mestre.
 import { ATTRS, NPC_KINDS, catInfo, normalizeSheet, npcKind } from './sheet.js';
+import { MAX_XP } from './level.js';
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -26,8 +27,9 @@ const BY = {
   sangue: (d) => d.bars.sangue.max,
   mana: (d) => d.bars.mana.max,
   moedas: (d) => d.coins,
+  nivel: (d) => d.level + d.xp / (MAX_XP + 1),
 };
-export const SORTS = [['recentes', 'Mais recentes'], ['nome', 'Nome (A a Z)'], ['status', 'Mais atributos'], ['sangue', 'Mais Sangue'], ['mana', 'Mais Mana'], ['moedas', 'Mais moedas']];
+export const SORTS = [['recentes', 'Mais recentes'], ['nome', 'Nome (A a Z)'], ['nivel', 'Maior nível'], ['status', 'Mais atributos'], ['sangue', 'Mais Sangue'], ['mana', 'Mais Mana'], ['moedas', 'Mais moedas']];
 export const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR');
 
 /** Ordena uma cópia. Empate mantém a ordem de chegada (mais recentes primeiro). */

@@ -5,7 +5,7 @@
 -- ============================================================
 
 -- ---------- 1) Dados que só o mestre altera ----------
--- Chaves protegidas dentro de characters.data: bars, attrs, attrMax, effects, coins, inventory.
+-- Chaves protegidas dentro de characters.data: bars, attrs, attrMax, effects, coins, inventory, level, xp.
 -- Equipamentos, skills, talentos e mutações: o player adiciona; depois de colocados, só o mestre altera.
 -- O player continua salvando o resto da ficha normalmente; se tentar mexer nessas chaves, o servidor desfaz.
 -- Listas que o player só pode AUMENTAR: o que já foi colocado fica como estava (só o mestre edita, reordena ou remove).
@@ -35,7 +35,7 @@ create or replace function public.characters_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   priv boolean := public.is_master() or coalesce(current_setting('app.system_write', true), '') = '1';
-  keys text[] := array['bars','attrs','attrMax','effects','coins','inventory'];
+  keys text[] := array['bars','attrs','attrMax','effects','coins','inventory','level','xp'];
   listas jsonb; k text;
 begin
   if not priv then
@@ -68,7 +68,8 @@ begin
   if not priv then
     new.data := (new.data - keys) || jsonb_strip_nulls(jsonb_build_object(
       'bars', old.data->'bars', 'attrs', old.data->'attrs', 'attrMax', old.data->'attrMax',
-      'effects', old.data->'effects', 'coins', old.data->'coins', 'inventory', old.data->'inventory'));
+      'effects', old.data->'effects', 'coins', old.data->'coins', 'inventory', old.data->'inventory',
+      'level', old.data->'level', 'xp', old.data->'xp'));
   end if;
   return new;
 end $$;
@@ -199,7 +200,7 @@ begin
   return out;
 end $$;
 
--- Mestre altera barras, atributos, estados, moedas e inventário de qualquer ficha
+-- Mestre altera barras, atributos, estados, moedas, inventário, nível e XP de qualquer ficha
 create or replace function public.set_system(p_id uuid, p_patch jsonb)
 returns public.characters language plpgsql security definer set search_path = public as $$
 declare ch public.characters; d jsonb; k text;
@@ -208,11 +209,25 @@ begin
   select * into ch from public.characters where id = p_id for update;
   if not found then raise exception 'Ficha não encontrada'; end if;
   d := ch.data;
-  foreach k in array array['bars','attrs','attrMax','effects','coins','inventory'] loop
+  foreach k in array array['bars','attrs','attrMax','effects','coins','inventory','level','xp'] loop
     if p_patch ? k then d := jsonb_set(d, array[k], p_patch->k, true); end if;
   end loop;
   update public.characters set data = d where id = p_id returning * into ch;
   return ch;
+end $$;
+
+-- Mestre dá (ou tira) XP de uma ou mais fichas de uma vez. O XP nunca fica negativo; subir de nível é à parte.
+create or replace function public.give_xp(p_ids uuid[], p_amount integer)
+returns setof public.characters language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_master() then raise exception 'Apenas o mestre dá XP'; end if;
+  if p_amount is null or p_amount = 0 then raise exception 'Informe a quantidade de XP'; end if;
+  return query
+    update public.characters c
+       set data = c.data || jsonb_build_object('xp', least(999999999, greatest(0,
+             case when jsonb_typeof(c.data->'xp') = 'number' then trunc((c.data->>'xp')::numeric) else 0 end + p_amount)))
+     where c.id = any(p_ids)
+    returning c.*;
 end $$;
 
 -- Vitrine da loja: itens ativos + quanto já foi vendido + quanto este personagem já comprou
@@ -384,13 +399,14 @@ begin
 end $$;
 
 grant execute on function public.set_system(uuid, jsonb)             to authenticated;
+grant execute on function public.give_xp(uuid[], integer)            to authenticated;
 grant execute on function public.shop_overview(uuid)                 to authenticated;
 grant execute on function public.buy_item(uuid, uuid, integer)       to authenticated;
 grant execute on function public.draw_card(uuid, uuid)               to authenticated;
 grant execute on function public.use_evolution(uuid, text, text)     to authenticated;
 
 -- Sem login ninguém compra, sorteia ou evolui
-revoke execute on function public.set_system(uuid, jsonb), public.shop_overview(uuid), public.buy_item(uuid, uuid, integer),
+revoke execute on function public.set_system(uuid, jsonb), public.give_xp(uuid[], integer), public.shop_overview(uuid), public.buy_item(uuid, uuid, integer),
   public.draw_card(uuid, uuid), public.use_evolution(uuid, text, text) from public, anon;
 revoke execute on function public.sys_inv_add(jsonb, jsonb), public.sys_lock_list(jsonb, jsonb, boolean, boolean), public.characters_guard() from public, anon, authenticated;
 

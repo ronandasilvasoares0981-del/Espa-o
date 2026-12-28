@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getCombat, saveCombat, setBars } from '../lib/api.js';
+import { getCombat, giveXp, saveCombat, setBars } from '../lib/api.js';
 import { ALL_BARS, ATTRS, catInfo, effectiveAttrs, effectiveBars, makeId, normalizeSheet, npcKind } from '../lib/sheet.js';
 import { addEntries, changeBars, costText, doneText, dropEntry, emptyCombat, joinDone, moveEntry, nextTurn, parseAmount, rollInitiative, sortByInit, splitDamage, undoBars, usableSkills } from '../lib/combat.js';
+import { fmtXp, xpInfo, xpShare } from '../lib/level.js';
 import { KIND_FILTERS, byName, kindMatches, sheetMatches } from '../lib/roster.js';
 import { Btn, Empty } from './ui.jsx';
 import { useToast } from './Toast.jsx';
@@ -70,6 +71,33 @@ function AddBar({ list, onAdd }) {
       </select>
       {(kind || q.trim()) && shown.length > 1 ? <Btn onClick={() => { onAdd(shown.map((c) => c.id)); setQ(''); }}>+ Todos os {shown.length}</Btn> : null}
     </div>
+  );
+}
+
+/** XP para os players que estão no combate: o mesmo para cada um, ou um total dividido. */
+function GroupXp({ people, onGive }) {
+  const [v, setV] = useState('');
+  const [split, setSplit] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const each = xpShare(parseAmount(v), people, split);
+  const go = async (e) => {
+    e.preventDefault();
+    if (!each || busy) return;
+    setBusy(true);
+    if (await onGive(each)) setV('');
+    setBusy(false);
+  };
+  return (
+    <form className="card row wrap" onSubmit={go}>
+      <strong>XP do grupo</strong>
+      <input className="input w-auto num" inputMode="numeric" placeholder="XP" value={v} onChange={(e) => setV(e.target.value)} aria-label="XP para o grupo" />
+      <select className="input w-auto" value={split ? 'd' : 'c'} onChange={(e) => setSplit(e.target.value === 'd')} aria-label="Como dar o XP">
+        <option value="c">para cada player</option>
+        <option value="d">dividir entre os players</option>
+      </select>
+      <Btn type="submit" variant="primary" disabled={!each || busy}>Dar XP</Btn>
+      <small className="muted grow">{!people ? 'Nenhum player no combate.' : each ? `${fmtXp(each)} XP para cada um (${people} ${people === 1 ? 'player' : 'players'}).` : 'Só os players do combate recebem.'}</small>
+    </form>
   );
 }
 
@@ -156,7 +184,25 @@ export default function CombatTab({ user, data }) {
       return [{ key: makeId(), id, why, done: all, text: `${name}: ${doneText(all)}${why ? ` (${why})` : ''}` }, ...rest].slice(0, LOG_SIZE);
     });
   }
-  function undo(x) {
+  /** Dá XP e troca só nível e XP nas fichas da tela, sem mexer em barras ainda a caminho. */
+  async function sendXp(ids, amount) {
+    try {
+      const got = new Map((await giveXp(ids, amount)).map((r) => [r.id, r]));
+      setAll((l) => (l || []).map((x) => { const r = got.get(x.id); return r ? { ...x, rev: r.rev, data: { ...x.data, level: r.data.level, xp: r.data.xp } } : x; }));
+      return true;
+    } catch (e) { toast(e.message, { tone: 'err' }); return false; }
+  }
+  async function groupXp(ids, amount) {
+    if (!await sendXp(ids, amount)) return false;
+    setLog((l) => [{ key: makeId(), xp: { ids, amount }, text: `+${fmtXp(amount)} XP para ${ids.map((id) => rowsRef.current.get(id)?.name || 'Sem nome').join(', ')}` }, ...l].slice(0, LOG_SIZE));
+    return true;
+  }
+  async function undo(x) {
+    if (x.xp) {
+      setLog((l) => l.filter((y) => y.key !== x.key)); // sai antes: dois cliques não tiram duas vezes
+      if (!await sendXp(x.xp.ids, -x.xp.amount)) setLog((l) => [x, ...l].slice(0, LOG_SIZE));
+      return;
+    }
     const d = sheetOf(x.id);
     if (d) writeBars(x.id, undoBars(d, x.done));
     setLog((l) => l.filter((y) => y.key !== x.key));
@@ -170,6 +216,7 @@ export default function CombatTab({ user, data }) {
   if (err) return <div className="notice warn row wrap"><span className="grow">Não foi possível abrir o combate: {err}</span><Btn size="sm" onClick={load}>Tentar de novo</Btn></div>;
   if (st === null || all === null) return <p className="muted pad">Carregando…</p>;
   const inCombat = new Set(st.entries.map((e) => e.character_id));
+  const players = st.entries.map((e) => e.character_id).filter((id) => rows.has(id) && !rows.get(id).is_npc);
   const rollAll = () => change((s) => rollInitiative(s, new Map(s.entries.map((e) => [e.character_id, sheetOf(e.character_id)])), attr));
 
   return (
@@ -187,6 +234,7 @@ export default function CombatTab({ user, data }) {
         <Btn variant="danger" onClick={() => { if (window.confirm('Zerar o combate? As barras das fichas não mudam.')) { change(emptyCombat); setLog([]); } }}>Zerar</Btn>
       </div>
       <AddBar list={all.filter((c) => !inCombat.has(c.id))} onAdd={(ids) => change((s) => addEntries(s, ids))} />
+      <GroupXp people={players.length} onGive={(n) => groupXp(players, n)} />
       {log.length ? (
         <div className="card stack-s">
           <h3>Últimas ações</h3>
@@ -221,6 +269,7 @@ export default function CombatTab({ user, data }) {
                   </div>
                 </div>
                 <div className="chips combat-stats">
+                  <span className="chip lvl">Nv {d.level}{!c.is_npc && xpInfo(d).ready ? ' · pode subir' : ''}</span>
                   {ATTRS.map((a) => <span key={a.key} className="chip"><AttrIcon k={a.key} size={18} />&nbsp;{a.label} {eff[a.key]}</span>)}
                   {d.effects.length ? <EffectChips effects={d.effects} /> : null}
                 </div>

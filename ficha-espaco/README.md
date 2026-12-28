@@ -6,7 +6,7 @@ React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) ·
 ## O que tem
 - **Ficha**: Nome, Raça, Idade, Altura, Peso, Profissões, Hierarquia/Rank, Player, nascimento e local.
 - **Barras** (atual/máximo, botões −10…+10): Insanidade 0/100, Sangue 30/30, Mana 10/10, Resistência 15/15.
-- **Atributos** Físico, Foco e Mental, com − / + e botão d20 (1d20 + atributo). Não há nível nem XP.
+- **Atributos** Físico, Foco e Mental, com − / + e botão d20 (1d20 + atributo).
 - **Dados**: `1d20+Físico+2`, `2d6+1d4`, `2d20kh1` (vantagem), `2d20kl1` (desvantagem), botões d4…d100, crítico/falha crítica no d20, histórico e atalhos salvos por ficha.
 - **Listas**: Equipamentos, Skills, Talentos, Mutações, Anotações e Histórico (adicionar, editar na hora, ▲▼, busca, “Desfazer” ao remover). Em Equipamentos, Skills, Talentos e Mutações o jogador só adiciona: **depois de colocado, só o mestre edita, reordena ou remove**, e skill/talento novo do jogador nasce no rank F. Anotações e Histórico continuam livres.
 - **Cartão universal** (um único modelo): título editável na faixa do topo, foto com moldura, nome e nome no idioma escolhido (japonês, coreano, chinês, russo, árabe, grego ou nenhum), Rank/Hierarquia, dados, código de barras, cores personalizáveis, baixar PNG e imprimir/PDF.
@@ -17,13 +17,22 @@ React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) ·
 - Exportar/importar JSON, **link de leitura** por token (sem login, desativável), última ficha em cache para abrir offline só para leitura, PWA instalável.
 - Fundo galáctico em vídeo (`public/space.mp4`), com botão 🌌 para ligar/desligar. Com “reduzir movimento” ativado no sistema, usa só a imagem estática.
 
+## Nível e XP
+Precisa do SQL novo: rode de novo `05` e `06` (v14 do `sql/LEIA-ME.md`).
+
+- Toda ficha começa no nível 1 com 0 XP. Só o mestre dá XP e sobe o nível; o jogador vê a barra.
+- **Na ficha** (Sistema, aba Status): dar ou tirar XP, "Subir nível" quando a barra enche (o XP que sobra continua) e "Corrigir nível".
+- **No combate:** "XP do grupo" dá XP só aos players da fila, o mesmo para cada um ou um total dividido, com "Desfazer".
+- A tabela é a do RPG Multiversal (`src/lib/level.js`): 500 XP para sair do nível 1, 1.630 do 2, 2.770 do 3… até o nível 500.
+- Subir de nível não muda atributos nem barras sozinho: o mestre decide o que o personagem ganha.
+
 ## Combate, bosses e Escudo (trazidos do RPG Multiversal)
-Não precisa de SQL novo.
+Não precisa de SQL novo (menos o XP, acima).
 
 - **Escudo:** barra opcional, só o mestre dá. Máximo 0 = sem escudo, e o jogador não vê a barra. Quem não tem escudo ganha um do tamanho que receber.
 - **Combate:** "Aplicar dano" gasta o Escudo e o resto sai do Sangue. Cada barra aceita qualquer valor (`12`, `1.500`, `2k`). "Rolar iniciativa" usa 1d20 + o atributo escolhido, com os estados. A vez continua com a mesma pessoa quando a fila muda. As últimas ações têm "Desfazer".
 - **Usar skill:** desconta o campo **Custo** de skills e talentos. Exemplos: `10` (sem nome é Mana), `10% da mana`, `5 mana + 3 sangue`. Insanidade como custo sobe. O que o painel não conhece (`1 munição`) vira um aviso para descontar à mão.
-- **Tipos do mestre:** NPC, Criatura ou Boss (`data.npcKind`), com filtro. As fichas podem ser ordenadas por nome, atributos, Sangue, Mana ou moedas.
+- **Tipos do mestre:** NPC, Criatura ou Boss (`data.npcKind`), com filtro. As fichas podem ser ordenadas por nome, atributos, nível, Sangue, Mana ou moedas.
 - **Adaptar ao grupo:** calcula Sangue, Mana, Resistência e atributos pela média de quem vai lutar (`src/lib/adapt.js`). Boss usa a soma do Sangue do grupo e 25% a mais no resto. Com o dano médio informado, o Sangue é dano × ataques para cair. O original fica em `data.adaptBase` e dá para voltar.
 - **BUFF de máximo:** enquanto dura, a barra pode ser curada acima do máximo base.
 

@@ -16,10 +16,10 @@ test('barras iniciais: Insanidade 0/100, Sangue 30/30, Mana 10/10, Resistência 
   assert.deepEqual(s.bars.resistencia, { cur: 15, max: 15 });
   assert.deepEqual(BARS.map((b) => b.key), ['insanidade', 'sangue', 'mana', 'resistencia']);
 });
-test('sem nível/XP e sem Kagune/Quinque', () => {
+test('sem Kagune/Quinque', () => {
   const s = newSheet('alien');
   const txt = JSON.stringify(s).toLowerCase();
-  for (const w of ['kagune', 'quinque', 'xp', 'nivel', 'level']) assert.ok(!txt.includes(w), w);
+  for (const w of ['kagune', 'quinque']) assert.ok(!txt.includes(w), w);
   assert.deepEqual(Object.keys(s.attrs), ['fisico', 'foco', 'mental']);
   assert.ok(LISTS.some((l) => l.key === 'skills') && LISTS.some((l) => l.key === 'talentos') && LISTS.some((l) => l.key === 'mutacoes'));
 });
@@ -98,7 +98,7 @@ test('dados protegidos: a ficha com mudança só neles não conta como edição 
   assert.equal(sameUnprotected(a, { ...b, info: { name: 'B' } }), false);
   assert.deepEqual(Object.keys(pickProtected(a)).sort(), ['bars', 'coins']);
   assert.equal('coins' in stripProtected(a), false);
-  assert.deepEqual(PROTECTED_KEYS, ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory']);
+  assert.deepEqual(PROTECTED_KEYS, ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory', 'level', 'xp']);
 });
 test('ranks sobem um degrau: F → E → D', () => {
   assert.equal(nextRank('F'), 'E');

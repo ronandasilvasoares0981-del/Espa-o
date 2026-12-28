@@ -6,6 +6,7 @@ import { ALL_BARS, ATTRS, EFFECT_PRESETS, RANKS, effectiveAttrs, effectiveBars, 
 import { attrExpr } from '../lib/dice.js';
 import { SHOP_KINDS, shopKind, MAX_SPINS, HIDDEN_ODDS, RARITIES, allNotes, guaranteedText, revealOrder, rewardScore, fmtChance, oddsRows, cardArt, clampSpins, maxSpins, rarityRank, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
+import XpBar, { XpControl } from './XpBar.jsx';
 import { useToast } from './Toast.jsx';
 import { AttrIcon, BarControl, BarMeter, CardBadge, EffectChips, FxIcon, attrPct } from './sections.jsx';
 
@@ -13,7 +14,7 @@ const TABS = [['status', 'Status'], ['inventario', 'Inventário'], ['loja', 'Loj
 
 // ---------- status ----------
 function StatusTab({ ctx }) {
-  const { draft, isMaster, canEdit, setSystem, doRoll } = ctx;
+  const { draft, isMaster, canEdit, id, setSystem, runSystemRpc, doRoll } = ctx;
   const d = draft.data;
   const eff = effectiveAttrs(d);
   const ebars = effectiveBars(d);
@@ -35,6 +36,7 @@ function StatusTab({ ctx }) {
 
   return (
     <div className="stack">
+      <div className="card">{isMaster ? <XpControl id={id} data={d} runSystemRpc={runSystemRpc} /> : <XpBar data={d} />}</div>
       <div className="card row wrap">
         <span className="chip coin big">🪙 {d.coins} moedas</span>
         {isMaster ? (

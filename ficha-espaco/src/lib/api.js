@@ -130,6 +130,20 @@ export function subscribe(name, specs, cb) {
 // ---------- sistema (só o mestre altera) ----------
 export const setSystem = async (id, patch) => ok(await supabase.rpc('set_system', { p_id: id, p_patch: patch }));
 
+// Sem o sql/05 novo, a função não existe ou ignora o nível: melhor avisar do que fingir que salvou.
+const OLD_SQL = 'O banco ainda não conhece nível e XP. Rode de novo os arquivos sql/05 e sql/06 no Supabase.';
+/** Soma (ou tira) XP de uma ou mais fichas de uma vez. Devolve as fichas mudadas. */
+export async function giveXp(ids, amount) {
+  const res = await supabase.rpc('give_xp', { p_ids: ids, p_amount: amount });
+  if (res.error?.code === 'PGRST202') throw new Error(OLD_SQL);
+  return ok(res) || [];
+}
+export async function setLevel(id, { level, xp }) {
+  const row = await setSystem(id, { level, xp });
+  if (row?.data?.level !== level) throw new Error(OLD_SQL);
+  return row;
+}
+
 // ---------- loja ----------
 export const shopOverview = async (charId) => ok(await supabase.rpc('shop_overview', { p_char: charId }));
 export const buyItem = async (charId, itemId, qty = 1) => ok(await supabase.rpc('buy_item', { p_char: charId, p_item: itemId, p_qty: qty }));

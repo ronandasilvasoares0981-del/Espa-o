@@ -3,6 +3,7 @@ import { getShared } from '../lib/api.js';
 import { effectiveAttrs, effectiveBars, normalizeSheet, catInfo, shownBars, ATTRS, LISTS } from '../lib/sheet.js';
 import { AttrIcon, BarMeter, EffectChips, attrPct } from './sections.jsx';
 import { AdjustedPhoto } from './PhotoBox.jsx';
+import XpBar from './XpBar.jsx';
 import CardCanvas from './CardCanvas.jsx';
 import { Empty } from './ui.jsx';
 
@@ -39,6 +40,7 @@ export default function ReadView({ token, onTheme }) {
           <span className="badge">{cat.icon} {cat.label}</span>
           <h1 className="display">{d.info.name || 'Sem nome'}</h1>
           <p className="muted">{[d.info.race, d.info.rank, d.info.professions].filter(Boolean).join(' · ')}</p>
+          <XpBar data={d} />
           <div className="chips"><span className="chip coin">🪙 {d.coins} moedas</span><EffectChips effects={d.effects} empty="Sem estados" /></div>
         </div>
       </div>

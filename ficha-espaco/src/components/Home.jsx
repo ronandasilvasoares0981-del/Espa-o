@@ -19,6 +19,7 @@ function CharCard({ c, onOpen, onDelete, isMaster }) {
           <p className="muted">{[d.info.rank, d.info.professions].filter(Boolean).join(' · ') || '—'}</p>
           <div className="mini-bars">
             {shownBars(d.bars).map((b) => { const eb = effectiveBars(d)[b.key]; return <span key={b.key} className={`mb tone-${b.tone}`} title={b.label}>{isMaster ? `${eb.cur}/${eb.max}` : (barHidden(b.key, d.effects) ? '??%' : `${pctSigned(eb.cur, eb.max)}%`)}</span>; })}
+            <span className="mb lvl" title="Nível">Nv {d.level}</span>
             <span className="mb coin" title="Moedas">🪙 {d.coins}</span>
           </div>
         </div>

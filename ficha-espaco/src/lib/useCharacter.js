@@ -1,6 +1,6 @@
 // Carrega uma ficha, salva sozinho (700 ms), protege contra sobrescrever alterações de outras pessoas
 // (bloqueio otimista por "rev") e acompanha mudanças em tempo real.
-// Dados do Sistema (barras, atributos, estados, moedas, inventário) só o mestre altera: quando só eles mudam,
+// Dados do Sistema (barras, atributos, estados, moedas, inventário, nível, XP) só o mestre altera: quando só eles mudam,
 // a ficha de quem está editando recebe a novidade sem perguntar nada. Para o player, o mesmo vale para as listas travadas.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCharacter, saveCharacter, setSystem as rpcSetSystem, subscribe } from './api.js';

@@ -35,3 +35,6 @@ O `02` agora traz a mesma proteção de campos do `05`, então rodá-lo de novo 
 
 ## Atualização v13 (só o mestre altera o que já foi colocado)
 Publique primeiro a versão nova do site e depois re-execute `05` e `06`, nesta ordem. Equipamentos, skills, talentos e mutações: o player adiciona, mas só o mestre edita, reordena ou remove. Skill e talento novos do player nascem no rank F, e ficha criada ou importada por player começa com barras e atributos padrão.
+
+## Atualização v14 (nível e XP)
+Publique primeiro a versão nova do site e depois re-execute `05` e `06`, nesta ordem (as mesmas da v13: uma vez só vale para as duas). Cria `give_xp` e protege `level` e `xp`, que só o mestre altera. Fichas antigas começam no nível 1 com 0 XP. Antes disso, o site avisa que o banco ainda não conhece nível e XP.

@@ -49,7 +49,7 @@ create or replace function public.characters_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   priv boolean := public.is_master() or coalesce(current_setting('app.system_write', true), '') = '1';
-  keys text[] := array['bars','attrs','attrMax','effects','coins','inventory'];
+  keys text[] := array['bars','attrs','attrMax','effects','coins','inventory','level','xp'];
   listas jsonb; k text;
 begin
   if not priv then
@@ -82,7 +82,8 @@ begin
   if not priv then
     new.data := (new.data - keys) || jsonb_strip_nulls(jsonb_build_object(
       'bars', old.data->'bars', 'attrs', old.data->'attrs', 'attrMax', old.data->'attrMax',
-      'effects', old.data->'effects', 'coins', old.data->'coins', 'inventory', old.data->'inventory'));
+      'effects', old.data->'effects', 'coins', old.data->'coins', 'inventory', old.data->'inventory',
+      'level', old.data->'level', 'xp', old.data->'xp'));
   end if;
   return new;
 end $$;

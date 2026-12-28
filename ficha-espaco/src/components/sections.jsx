@@ -7,6 +7,7 @@ import { canvasToBlob, downloadCanvas, printCanvas } from '../lib/card.js';
 import { Btn, Empty, Field, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import PhotoBox from './PhotoBox.jsx';
+import XpBar from './XpBar.jsx';
 import CardCanvas, { cardState } from './CardCanvas.jsx';
 import { uploadPhoto } from '../lib/image.js';
 import { cardArt, roman } from '../lib/tarot.js';
@@ -127,6 +128,7 @@ export function Overview({ ctx }) {
           <span className="badge">{cat.icon} {cat.label}</span>
           <h2 className="display">{d.info.name || 'Sem nome'}</h2>
           <p className="muted">{[d.info.race || cat.race, d.info.rank, d.info.professions].filter(Boolean).join(' · ') || 'Preencha as informações pessoais'}</p>
+          <XpBar data={d} />
           <div className="chips"><span className="chip coin">🪙 {d.coins} moedas</span></div>
           <div className="chips"><EffectChips effects={d.effects} /></div>
         </div>
