@@ -58,7 +58,7 @@ Suba a pasta para o GitHub, importe no Vercel (preset **Vite**) e cadastre em *S
 
 ## Estrutura
 ```
-sql/                  01–05 base e sistema · 06_cartas (cartas atuais) · 07 exemplo · 08_mestres (admin de mestres) · LEIA-ME.md
+sql/                  01–05 base e sistema · 06_cartas (cartas atuais) · 07 exemplo · 08_mestres (admin de mestres) · 10_opcional_trava_fichas · LEIA-ME.md
 src/lib/              dice.js (dados) · translit.js · sheet.js (regras) · card.js · image.js · api.js · useCharacter.js
 src/components/       telas e seções (Sheet, Home, Master, Party, ReadView…)
 public/               banner.jpg, space.mp4, manifest e service worker
@@ -81,7 +81,7 @@ tests/                node --test
 **Sistema** (menu da ficha) tem 4 abas: Status, Inventário, Loja e Cartas.
 
 - **Status:** o jogador vê só **%** (ex.: 500 de 1000 = 50%). O mestre vê e edita o valor real (500/1000), os atributos (com máximo), o **Estado atual** (BUFF/DEBUFF: fraqueza, veneno…) e as **moedas** de cada ficha.
-- **Quem edita o quê:** barras, atributos, estados, moedas e inventário só mudam pelo mestre (ou por compra/carta). Isso é garantido no servidor (trigger `characters_guard`): se o jogador tentar gravar esses campos, são revertidos. O mesmo gatilho trava o que já foi colocado em Equipamentos, Skills, Talentos e Mutações.
+- **Quem edita o quê:** barras, atributos, estados, moedas e inventário só mudam pelo mestre (ou por compra/carta). Isso é garantido no servidor (trigger `characters_guard`): se o jogador tentar gravar esses campos, são revertidos. Com o opcional `sql/10_opcional_trava_fichas.sql`, o mesmo gatilho trava o que já foi colocado em Equipamentos, Skills, Talentos e Mutações.
 - **Loja** (Painel do Mestre → Loja): o mestre cadastra itens com preço, **estoque total** e **limite por jogador** (vazio = ilimitado). O jogador compra com as moedas que o mestre deu à ficha dele.
 - **Cartas** (Painel do Mestre → Cartas): o mestre cadastra cada carta (número, nome, preço) e suas **recompensas** com raridade (comum, incomum, raro, épico, lendário) e peso. O sorteio é ponderado: quanto menor o peso, mais difícil. O painel mostra a chance de cada recompensa. Tipos: nada, moedas, item, buff, habilidade e evolução.
 - **Evolução:** da carta nº 4 (The Earth) em diante são cartas de evolução. A recompensa vira um item no inventário; o jogador usa em uma skill/talento (ex.: rank F → E). Só funciona se a skill estiver no rank de origem.

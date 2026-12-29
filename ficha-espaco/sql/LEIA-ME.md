@@ -12,6 +12,7 @@ Rode no **SQL Editor do Supabase**, na ordem:
 | `06_cartas.sql` | **cartas atuais** (raridades, combinações, buffs com status, giros, anti-duplicação, tabela de chances) |
 | `07_opcional_exemplo_loja_cartas.sql` | opcional: item e carta de exemplo |
 | `08_mestres.sql` | **mestres**: lista quem é mestre, lista as contas, adiciona e remove mestre por e-mail (rode um bloco por vez, quando precisar) |
+| `10_opcional_trava_fichas.sql` | opcional: **trava das fichas** (o que o player já colocou, só o mestre altera) |
 
 ## Já instalei antes — o que rodo?
 - Só o **`06_cartas.sql`** (é seguro rodar de novo e substitui os antigos 09 a 14).
@@ -34,7 +35,7 @@ Já instalou antes? Re-execute `04`, `05` e `06`, nesta ordem. Fecha para quem n
 O `02` agora traz a mesma proteção de campos do `05`, então rodá-lo de novo não a desfaz mais. Sempre que rodar o `05`, rode o `06` em seguida.
 
 ## Atualização v13 (só o mestre altera o que já foi colocado)
-Publique primeiro a versão nova do site e depois re-execute `05` e `06`, nesta ordem. Equipamentos, skills, talentos e mutações: o player adiciona, mas só o mestre edita, reordena ou remove. Skill e talento novos do player nascem no rank F, e ficha criada ou importada por player começa com barras e atributos padrão.
+Opcional: rode `10_opcional_trava_fichas.sql` depois do `05`. Rodar o `02` ou o `05` de novo desliga a trava. Equipamentos, skills, talentos e mutações: o player adiciona, mas só o mestre edita, reordena ou remove. Skill e talento novos do player nascem no rank F, e ficha criada ou importada por player começa com barras e atributos padrão.
 
 ## Atualização v14 (nível e XP)
-Publique primeiro a versão nova do site e depois re-execute `05` e `06`, nesta ordem (as mesmas da v13: uma vez só vale para as duas). Cria `give_xp` e protege `level` e `xp`, que só o mestre altera. Fichas antigas começam no nível 1 com 0 XP. Antes disso, o site avisa que o banco ainda não conhece nível e XP.
+Publique primeiro a versão nova do site e depois re-execute `05` e `06`, nesta ordem. Não liga a trava da v13. Cria `give_xp` e protege `level` e `xp`, que só o mestre altera. Fichas antigas começam no nível 1 com 0 XP. Antes disso, o site avisa que o banco ainda não conhece nível e XP.
