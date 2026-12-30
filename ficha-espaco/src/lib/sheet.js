@@ -37,7 +37,7 @@ export const npcKind = (data) => NPC_KINDS.find((k) => k.id === data?.npcKind) |
 export const ATTRS = ATTR_KEYS.map((k) => ({ key: k, label: { fisico: 'Físico', foco: 'Foco', mental: 'Mental' }[k] }));
 
 export const LISTS = [
-  { key: 'equipamentos', label: 'Equipamentos', one: 'Equipamento', extra: 'Qtd. / tipo', photo: true },
+  { key: 'equipamentos', label: 'Equipamentos', one: 'Equipamento', extra: 'Qtd. / tipo', photo: true, qty: true },
   { key: 'skills', label: 'Skills', one: 'Skill', extra: 'Custo', rank: true, photo: true },
   { key: 'talentos', label: 'Talentos', one: 'Talento', extra: 'Custo', rank: true, photo: true },
   { key: 'mutacoes', label: 'Mutações', one: 'Mutação', extra: 'Estágio' },
@@ -424,6 +424,17 @@ export const newItem = (listKey) => {
   const it = { id: makeId(), name: '', extra: '', desc: '', photo: '' };
   if (LISTS.find((l) => l.key === listKey)?.rank) it.rank = 'F';
   return it;
+};
+/** Quantidade do equipamento. Ficha antiga não tem `qty`: vale o número escrito em "Qtd. / tipo", ou 1. */
+export const itemQty = (it) => {
+  const old = String(it?.extra ?? '').trim();
+  const n = it?.qty !== undefined ? Number(it.qty) : /^\d+$/.test(old) ? Number(old) : 1;
+  return Math.max(0, Math.floor(n) || 0);
+};
+/** Mudança a gravar para a nova quantidade; o número antigo sai de "Qtd. / tipo" para não ficar repetido. */
+export const setItemQty = (it, v) => {
+  const qty = Math.max(0, Math.floor(Number(v)) || 0);
+  return it.qty === undefined && /^\d+$/.test(String(it.extra ?? '').trim()) ? { qty, extra: '' } : { qty };
 };
 export function moveItem(arr, index, dir) {
   const j = index + dir;
