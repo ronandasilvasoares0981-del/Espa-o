@@ -35,7 +35,7 @@ Também precisa do SQL novo (v15). Fica na ficha, em Sistema, aba **Pontos**. O 
 - Os números ficam em `src/lib/points.js`. Em "Editar" dá para mudar quanto uma ficha ganha por nível e corrigir os totais.
 
 ## Aviso de versão nova e lista de erros
-- Quem está com o site aberto vê "Nova versão do site disponível" até 5 minutos depois de uma publicação. O site nunca recarrega sozinho.
+- Quem está com o site aberto vê "Nova versão do site disponível" até 1 minuto depois de uma publicação, ou assim que volta para a janela. O site nunca recarrega sozinho.
 - **Painel do Mestre, aba Erros:** o que quebrou na tela de alguém, com a página, a pessoa e o aparelho. Precisa do `sql/09_erros.sql`. E-mails, chaves e links de leitura são tirados do texto antes de guardar.
 
 ## Combate, bosses e Escudo (trazidos do RPG Multiversal)
