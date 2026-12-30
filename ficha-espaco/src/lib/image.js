@@ -87,6 +87,13 @@ export function loadImage(src) {
   });
 }
 
+/** O mesmo enquadramento de drawCover, em CSS, para uma <img> que ocupa a moldura inteira. */
+export function photoFit(adj) {
+  const side = (v) => `${50 - 50 * Math.max(-1, Math.min(1, Number(v) || 0))}%`;
+  const at = `${side(adj?.x)} ${side(adj?.y)}`;
+  return { objectPosition: at, transformOrigin: at, transform: `scale(${Math.max(1, Number(adj?.z) || 1)})` };
+}
+
 /** Desenha a imagem preenchendo o retângulo (cover) com zoom e deslocamento (-1..1) — usado na ficha e nos cartões. */
 export function drawCover(ctx, img, dx, dy, dw, dh, adj = {}) {
   const z = Math.max(1, Number(adj.z) || 1);

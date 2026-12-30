@@ -8,6 +8,7 @@ import { Btn, Empty, Field, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import PhotoBox from './PhotoBox.jsx';
 import XpBar from './XpBar.jsx';
+import { ViewToggle, useItemCards, useItemsView } from './ItemCards.jsx';
 import CardCanvas, { cardState } from './CardCanvas.jsx';
 import { uploadPhoto } from '../lib/image.js';
 import { cardArt, roman } from '../lib/tarot.js';
@@ -335,7 +336,7 @@ function ItemRow({ def, item, index, total, canEdit, userId, onPatch, onMove, on
           </div>
         ) : null}
       </div>
-      {def.photo || item.photo ? <ItemPhoto item={item} canEdit={canEdit} userId={userId} onPatch={onPatch} /> : null}
+      {item.photo ? <ItemPhoto item={item} canEdit={canEdit} userId={userId} onPatch={onPatch} /> : null}
       <textarea className="input" rows={2} placeholder="Descrição" value={item.desc} readOnly={!canEdit} onChange={(e) => onPatch({ desc: e.target.value })} aria-label="Descrição" />
       {item.card ? <CardBadge n={item.card} /> : null}
     </li>
@@ -381,12 +382,39 @@ export function ListSection({ ctx, listKey }) {
     setList((a) => a.filter((_, i) => i !== index));
     toast(`${def.one} removido`, { action: () => setList((a) => { const c = a.slice(); c.splice(Math.min(index, c.length), 0, removed); return c; }) });
   };
+  const [view, setView] = useItemsView();
+  const cards = useItemCards({ def, items, shown, view, canEdit: canManage, userId, setList, onRemove: remove });
+  const add = () => {
+    const it = newItem(listKey);
+    setQ('');
+    setList((a) => [...a, it]);
+    if (def.photo) cards.openNew(it.id);
+  };
+  const empty = <Empty>{items.length ? 'Nada encontrado.' : `Nenhum item em ${def.label} ainda.`}</Empty>;
+  const addForm = canEdit && locked ? <AddItemForm def={def} userId={userId} onAdd={(it) => { setQ(''); setList((a) => [...a, it]); }} /> : null;
+  if (def.photo) {
+    return (
+      <div className="stack">
+        <section className="card stack-s" aria-label={def.label}>
+          <div className="row wrap">
+            <h3 className="grow item-section">{def.label} <span className="muted">({items.length})</span></h3>
+            <input className="input search" type="search" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Buscar em ${def.label}`} />
+            {canManage ? <Btn variant="primary" onClick={add}>+ {def.one}</Btn> : null}
+          </div>
+          {items.length ? <ViewToggle view={view} onPick={setView} label={def.label} /> : null}
+          {shown.length ? cards.content : empty}
+        </section>
+        {cards.windows}
+        {addForm}
+      </div>
+    );
+  }
   return (
     <div className="stack">
       <div className="card row wrap">
         <h3 className="grow">{def.label} <span className="muted">({items.length})</span></h3>
         <input className="input search" type="search" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Buscar em ${def.label}`} />
-        {canManage ? <Btn variant="primary" onClick={() => { setQ(''); setList((a) => [...a, newItem(listKey)]); }}>+ {def.one}</Btn> : null}
+        {canManage ? <Btn variant="primary" onClick={add}>+ {def.one}</Btn> : null}
       </div>
       {shown.length ? (
         <ul className="list">
@@ -397,8 +425,8 @@ export function ListSection({ ctx, listKey }) {
               onRemove={() => remove(i)} />
           ))}
         </ul>
-      ) : <Empty>{items.length ? 'Nada encontrado.' : `Nenhum item em ${def.label} ainda.`}</Empty>}
-      {canEdit && locked ? <AddItemForm def={def} userId={userId} onAdd={(it) => { setQ(''); setList((a) => [...a, it]); }} /> : null}
+      ) : empty}
+      {addForm}
     </div>
   );
 }

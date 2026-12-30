@@ -29,7 +29,7 @@ export function AdjustedPhoto({ src, adj, className = '', label = 'Foto' }) {
   );
 }
 
-function Cropper({ src, adj, onSave, onClose }) {
+export function Cropper({ src, adj, onSave, onClose, hint = 'Arraste para mover e use o controle para dar zoom. Vale na ficha e nos cartões.' }) {
   const [a, setA] = useState({ x: adj?.x || 0, y: adj?.y || 0, z: adj?.z || 1 });
   const [dim, setDim] = useState(null);
   const drag = useRef(null);
@@ -56,7 +56,7 @@ function Cropper({ src, adj, onSave, onClose }) {
 
   return (
     <Modal title="Ajustar foto" onClose={onClose}>
-      <p className="hint">Arraste para mover e use o controle para dar zoom. Vale na ficha e nos cartões.</p>
+      <p className="hint">{hint}</p>
       <div ref={box} className="crop-box" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel} style={{ touchAction: 'none' }}>
         <AdjustedPhoto src={src} adj={a} />
       </div>

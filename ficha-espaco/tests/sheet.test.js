@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   newSheet, normalizeSheet, adjustBar, setBarMax, raceEditable, effectiveRace, validateSheet,
-  infoFieldsFor, exportSheet, parseImport, moveItem, filterItems, CATEGORIES, BARS, LISTS, ATTRS,
+  infoFieldsFor, exportSheet, parseImport, moveItem, filterItems, itemQty, setItemQty, CATEGORIES, BARS, LISTS, ATTRS,
 } from '../src/lib/sheet.js';
 
 test('categorias: Humano, Alien, Predador Apex e Outros', () => {
@@ -303,4 +303,14 @@ test('samePlayerData ignora só as listas travadas', () => {
   const a = withLists({ skills: [], anotacoes: [] });
   assert.equal(samePlayerData(a, withLists({ skills: [sk('x')], anotacoes: [] })), true);
   assert.equal(samePlayerData(a, withLists({ skills: [], anotacoes: [sk('x')] })), false);
+});
+
+test('quantidade do equipamento: usa qty, o número antigo de "Qtd. / tipo" ou 1', () => {
+  assert.equal(itemQty({ extra: '' }), 1);
+  assert.equal(itemQty({ extra: '3' }), 3);
+  assert.equal(itemQty({ extra: 'Arma' }), 1);
+  assert.equal(itemQty({ extra: '3', qty: 0 }), 0);
+  assert.deepEqual(setItemQty({ extra: '3' }, 4), { qty: 4, extra: '' });
+  assert.deepEqual(setItemQty({ extra: 'Arma' }, '2'), { qty: 2 });
+  assert.deepEqual(setItemQty({ extra: '', qty: 1 }, -1), { qty: 0 });
 });
