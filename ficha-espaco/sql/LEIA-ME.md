@@ -12,6 +12,7 @@ Rode no **SQL Editor do Supabase**, na ordem:
 | `06_cartas.sql` | **cartas atuais** (raridades, combinações, buffs com status, giros, anti-duplicação, tabela de chances) |
 | `07_opcional_exemplo_loja_cartas.sql` | opcional: item e carta de exemplo |
 | `08_mestres.sql` | **mestres**: lista quem é mestre, lista as contas, adiciona e remove mestre por e-mail (rode um bloco por vez, quando precisar) |
+| `09_erros.sql` | lista de erros do site, só para o mestre |
 | `10_opcional_trava_fichas.sql` | opcional: **trava das fichas** (o que o player já colocou, só o mestre altera) |
 
 ## Já instalei antes — o que rodo?
@@ -39,3 +40,6 @@ Opcional: rode `10_opcional_trava_fichas.sql` depois do `05`. Rodar o `02` ou o 
 
 ## Atualização v14 (nível e XP)
 Publique primeiro a versão nova do site e depois re-execute `05` e `06`, nesta ordem. Não liga a trava da v13. Cria `give_xp` e protege `level` e `xp`, que só o mestre altera. Fichas antigas começam no nível 1 com 0 XP. Antes disso, o site avisa que o banco ainda não conhece nível e XP.
+
+## Atualização v15 (pontos por nível e lista de erros)
+Publique primeiro a versão nova do site e depois rode `05`, `06` e `09`, nesta ordem. Quem ainda não fez a v14 faz as duas de uma vez assim. Não liga a trava da v13; se você usa a trava, rode o `10` de novo no fim. O `05` protege o caderno de pontos (`points`), que só o mestre altera, e o `09` cria a lista de erros.

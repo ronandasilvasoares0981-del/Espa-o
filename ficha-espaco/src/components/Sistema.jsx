@@ -7,10 +7,12 @@ import { attrExpr } from '../lib/dice.js';
 import { SHOP_KINDS, shopKind, MAX_SPINS, HIDDEN_ODDS, RARITIES, allNotes, guaranteedText, revealOrder, rewardScore, fmtChance, oddsRows, cardArt, clampSpins, maxSpins, rarityRank, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import XpBar, { XpControl } from './XpBar.jsx';
+import PointsTab from './Pontos.jsx';
+import { pendingPoints } from '../lib/points.js';
 import { useToast } from './Toast.jsx';
 import { AttrIcon, BarControl, BarMeter, CardBadge, EffectChips, FxIcon, attrPct } from './sections.jsx';
 
-const TABS = [['status', 'Status'], ['inventario', 'Inventário'], ['loja', 'Loja'], ['cartas', 'Cartas']];
+const TABS = [['status', 'Status'], ['pontos', 'Pontos'], ['inventario', 'Inventário'], ['loja', 'Loja'], ['cartas', 'Cartas']];
 
 // ---------- status ----------
 function StatusTab({ ctx }) {
@@ -509,16 +511,18 @@ function CardsTab({ ctx }) {
 export default function SistemaSection({ ctx }) {
   const [tab, setTab] = useState('status');
   const count = ctx.draft.data.inventory.length;
+  const pend = pendingPoints(ctx.draft.data);
   return (
     <div className="stack">
       <div className="tabs" role="tablist">
         {TABS.map(([k, l]) => (
           <button type="button" role="tab" aria-selected={tab === k} key={k} className={`tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>
-            {l}{k === 'inventario' && count ? ` (${count})` : ''}
+            {l}{k === 'inventario' && count ? ` (${count})` : ''}{k === 'pontos' && pend ? ' •' : ''}
           </button>
         ))}
       </div>
       {tab === 'status' ? <StatusTab ctx={ctx} /> : null}
+      {tab === 'pontos' ? <PointsTab ctx={ctx} /> : null}
       {tab === 'inventario' ? <InventoryTab ctx={ctx} /> : null}
       {tab === 'loja' ? <ShopTab ctx={ctx} /> : null}
       {tab === 'cartas' ? <CardsTab ctx={ctx} /> : null}

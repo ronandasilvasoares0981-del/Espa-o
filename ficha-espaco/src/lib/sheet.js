@@ -1,5 +1,6 @@
 // Regras da ficha: categorias, campos, barras, listas e valores padrão.
 import { cleanLevel, cleanXp } from './level.js';
+import { readPoints } from './points.js';
 import { EFFECT_CATALOG, effectIcon } from './effects.js';
 import { ATTR_KEYS } from './dice.js';
 
@@ -120,7 +121,7 @@ export const effectiveBars = (data) => {
 };
 
 // Dados que só o mestre altera (o servidor desfaz tentativas do player)
-export const PROTECTED_KEYS = ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory', 'level', 'xp'];
+export const PROTECTED_KEYS = ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory', 'level', 'xp', 'points'];
 export const pickProtected = (data) => {
   const o = {};
   PROTECTED_KEYS.forEach((k) => { if (data && data[k] !== undefined) o[k] = data[k]; });
@@ -327,6 +328,7 @@ export function newSheet(category = 'humano', player = '') {
     coins: 0,
     level: 1,
     xp: 0,
+    points: null, // caderno de pontos por nível (src/lib/points.js); null = ainda não usado
     inventory: [],
     lists,
     shortcuts: [],
@@ -350,6 +352,7 @@ export function normalizeSheet(raw, category = 'humano') {
     coins: Number.isFinite(+r.coins) ? Math.max(0, Math.floor(+r.coins)) : 0,
     level: cleanLevel(r.level),
     xp: cleanXp(r.xp),
+    points: r.points && typeof r.points === 'object' ? readPoints(r.points) : null,
     inventory: Array.isArray(r.inventory) ? r.inventory : [],
     shortcuts: Array.isArray(r.shortcuts) ? r.shortcuts : [],
     card: { ...base.card, ...(r.card || {}) },

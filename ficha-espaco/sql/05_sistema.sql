@@ -5,18 +5,18 @@
 -- ============================================================
 
 -- ---------- 1) Dados que só o mestre altera ----------
--- Chaves protegidas dentro de characters.data: bars, attrs, attrMax, effects, coins, inventory, level, xp.
+-- Chaves protegidas dentro de characters.data: bars, attrs, attrMax, effects, coins, inventory, level, xp, points.
 -- A trava de equipamentos, skills, talentos e mutações é opcional e fica no 10.
 -- O player continua salvando o resto da ficha normalmente; se tentar mexer nessas chaves, o servidor desfaz.
 create or replace function public.characters_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   priv boolean := public.is_master() or coalesce(current_setting('app.system_write', true), '') = '1';
-  keys text[] := array['bars','attrs','attrMax','effects','coins','inventory','level','xp'];
+  keys text[] := array['bars','attrs','attrMax','effects','coins','inventory','level','xp','points'];
 begin
   if tg_op = 'INSERT' then
     if not priv then
-      new.data := coalesce(new.data, '{}'::jsonb) - array['effects','coins','inventory','level','xp'];
+      new.data := coalesce(new.data, '{}'::jsonb) - array['effects','coins','inventory','level','xp','points'];
     end if;
     return new;
   end if;
@@ -32,7 +32,7 @@ begin
     new.data := (coalesce(new.data, '{}'::jsonb) - keys) || jsonb_strip_nulls(jsonb_build_object(
       'bars', old.data->'bars', 'attrs', old.data->'attrs', 'attrMax', old.data->'attrMax',
       'effects', old.data->'effects', 'coins', old.data->'coins', 'inventory', old.data->'inventory',
-      'level', old.data->'level', 'xp', old.data->'xp'));
+      'level', old.data->'level', 'xp', old.data->'xp', 'points', old.data->'points'));
   end if;
   return new;
 end $$;
@@ -163,7 +163,7 @@ begin
   return out;
 end $$;
 
--- Mestre altera barras, atributos, estados, moedas, inventário, nível e XP de qualquer ficha
+-- Mestre altera barras, atributos, estados, moedas, inventário, nível, XP e pontos de qualquer ficha
 create or replace function public.set_system(p_id uuid, p_patch jsonb)
 returns public.characters language plpgsql security definer set search_path = public as $$
 declare ch public.characters; d jsonb; k text;
@@ -172,7 +172,7 @@ begin
   select * into ch from public.characters where id = p_id for update;
   if not found then raise exception 'Ficha não encontrada'; end if;
   d := ch.data;
-  foreach k in array array['bars','attrs','attrMax','effects','coins','inventory','level','xp'] loop
+  foreach k in array array['bars','attrs','attrMax','effects','coins','inventory','level','xp','points'] loop
     if p_patch ? k then d := jsonb_set(d, array[k], p_patch->k, true); end if;
   end loop;
   update public.characters set data = d where id = p_id returning * into ch;

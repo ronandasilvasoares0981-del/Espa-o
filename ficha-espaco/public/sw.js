@@ -1,5 +1,5 @@
 // Service worker: guarda o "esqueleto" do app para abrir offline (a ficha em cache fica só para leitura).
-const VERSION = 'ficha-espaco-v13';
+const VERSION = 'ficha-espaco-v14';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/banner.jpg', '/space-poster.jpg', '/icons/icon-192.png', '/icons/favicon-32.png'];
 
 self.addEventListener('install', (e) => {
@@ -16,6 +16,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   // Nunca guardar chamadas ao Supabase (dados sempre frescos)
   if (url.origin !== self.location.origin) return;
+  // Conferência de versão nova: sempre direto da rede e sem guardar
+  if (url.searchParams.has('versao')) return;
   // Navegação: rede primeiro, cai para o index em cache
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).catch(() => caches.match('/index.html')));

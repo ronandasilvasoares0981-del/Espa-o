@@ -3,6 +3,7 @@ import { addShare, createCharacter, deleteCharacter, getCharacter, listAll, list
 import { CATEGORIES, NPC_KINDS, catInfo, effectiveBars, normalizeSheet, npcKind, shownBars } from '../lib/sheet.js';
 import { KIND_FILTERS, SORTS, kindMatches, sheetMatches, sortSheets, totalAttrs } from '../lib/roster.js';
 import AdaptModal from './Adaptar.jsx';
+import ErrosTab from './Erros.jsx';
 import CombatTab from './Combate.jsx';
 import { AdjustedPhoto } from './PhotoBox.jsx';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
@@ -230,7 +231,7 @@ export default function Master({ user, onOpen }) {
   const [tab, setTabNow] = useState(() => remembered('mestre-aba', 'fichas'));
   const setTab = (k) => { setTabNow(k); remember('mestre-aba', k); };
   const data = useAll();
-  const tabs = [['fichas', 'Fichas'], ['npcs', 'NPCs e bosses'], ['rolagens', 'Rolagens'], ['combate', 'Combate'], ['loja', 'Loja'], ['cartas', 'Cartas']];
+  const tabs = [['fichas', 'Fichas'], ['npcs', 'NPCs e bosses'], ['rolagens', 'Rolagens'], ['combate', 'Combate'], ['loja', 'Loja'], ['cartas', 'Cartas'], ['erros', 'Erros']];
   return (
     <main className="page">
       <h1 className="display pagetitle">Painel do Mestre</h1>
@@ -243,6 +244,7 @@ export default function Master({ user, onOpen }) {
       {tab === 'combate' ? <CombatTab user={user} data={data} /> : null}
       {tab === 'loja' ? <LojaTab user={user} data={data} /> : null}
       {tab === 'cartas' ? <CartasTab user={user} /> : null}
+      {tab === 'erros' ? <ErrosTab data={data} /> : null}
     </main>
   );
 }
