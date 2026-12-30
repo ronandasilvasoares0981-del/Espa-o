@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { checkVersion, openAssets } from '../lib/version.js';
 import { Btn } from './ui.jsx';
 
-const EVERY = 5 * 60 * 1000;
+const EVERY = 60 * 1000;
+const MIN_GAP = 5000; // voltar para a janela várias vezes seguidas não repete a conferência
 
 /** Faixa que avisa quando uma versão nova do site foi publicada. Nunca recarrega sozinha. */
 export default function UpdateBanner() {
@@ -17,10 +18,11 @@ export default function UpdateBanner() {
       last = Date.now();
       try { const v = await checkVersion(open); if (v !== later.current) setFound(v); } catch { /* sem internet: tenta depois */ }
     };
-    const back = () => { if (Date.now() - last > 30000) look(); };
+    const back = () => { if (Date.now() - last > MIN_GAP) look(); };
     const timer = setInterval(look, EVERY);
     document.addEventListener('visibilitychange', back);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', back); };
+    window.addEventListener('focus', back);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); };
   }, []);
   if (!found) return null;
   return (
