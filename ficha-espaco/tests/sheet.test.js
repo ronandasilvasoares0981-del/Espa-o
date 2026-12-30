@@ -98,7 +98,7 @@ test('dados protegidos: a ficha com mudança só neles não conta como edição 
   assert.equal(sameUnprotected(a, { ...b, info: { name: 'B' } }), false);
   assert.deepEqual(Object.keys(pickProtected(a)).sort(), ['bars', 'coins']);
   assert.equal('coins' in stripProtected(a), false);
-  assert.deepEqual(PROTECTED_KEYS, ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory', 'level', 'xp']);
+  assert.deepEqual(PROTECTED_KEYS, ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory', 'level', 'xp', 'points']);
 });
 test('ranks sobem um degrau: F → E → D', () => {
   assert.equal(nextRank('F'), 'E');

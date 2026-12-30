@@ -2,11 +2,16 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { ToastProvider } from './components/Toast.jsx';
+import UpdateBanner from './components/UpdateBanner.jsx';
+import { logError, watchErrors } from './lib/errlog.js';
 import './styles.css';
+
+watchErrors();
 
 class Boundary extends React.Component {
   state = { err: null };
   static getDerivedStateFromError(err) { return { err }; }
+  componentDidCatch(err, info) { logError('tela', err, info?.componentStack); }
   render() {
     if (!this.state.err) return this.props.children;
     return (
@@ -14,6 +19,7 @@ class Boundary extends React.Component {
         <h1>Algo deu errado</h1>
         <p>O app encontrou um erro inesperado. Suas alterações já salvas estão seguras.</p>
         <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Recarregar</button>
+        <button type="button" className="btn btn-ghost" onClick={() => { window.location.hash = '#/'; window.location.reload(); }}>Voltar ao início</button>
         <pre className="muted">{String(this.state.err?.message || this.state.err)}</pre>
       </div></main>
     );
@@ -21,7 +27,7 @@ class Boundary extends React.Component {
 }
 
 createRoot(document.getElementById('root')).render(
-  <React.StrictMode><Boundary><ToastProvider><App /></ToastProvider></Boundary></React.StrictMode>,
+  <React.StrictMode><Boundary><ToastProvider><App /></ToastProvider></Boundary><UpdateBanner /></React.StrictMode>,
 );
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
