@@ -87,17 +87,28 @@ export function loadImage(src) {
   });
 }
 
-/** O mesmo enquadramento de drawCover, em CSS, para uma <img> que ocupa a moldura inteira. */
+/** Foto de item que ninguém ajustou: aparece inteira na moldura. */
+const untouched = (adj) => !(Number(adj?.x) || Number(adj?.y)) && !(Number(adj?.z) > 1);
+/** Quanto a escala "preencher a moldura" é maior que a escala "foto inteira". */
+export const coverRatio = (iw, ih, dw, dh) => Math.max(dw / iw, dh / ih) / Math.min(dw / iw, dh / ih);
+/** Ajuste de item no formato `fit` (zoom 1 = foto inteira). O antigo (zoom 1 = moldura cheia) continua com o mesmo enquadramento. */
+export function toWhole(adj, ratio) {
+  if (adj?.fit) return adj;
+  if (untouched(adj)) return { x: 0, y: 0, z: 1, fit: true };
+  return { x: Number(adj.x) || 0, y: Number(adj.y) || 0, z: Math.max(1, Number(adj.z) || 1) * ratio, fit: true };
+}
+
+/** O mesmo enquadramento de drawCover, em CSS, para uma <img> de item que ocupa a moldura inteira. */
 export function photoFit(adj) {
   const side = (v) => `${50 - 50 * Math.max(-1, Math.min(1, Number(v) || 0))}%`;
   const at = `${side(adj?.x)} ${side(adj?.y)}`;
-  return { objectPosition: at, transformOrigin: at, transform: `scale(${Math.max(1, Number(adj?.z) || 1)})` };
+  return { objectFit: adj?.fit || untouched(adj) ? 'contain' : 'cover', objectPosition: at, transformOrigin: at, transform: `scale(${Math.max(1, Number(adj?.z) || 1)})` };
 }
 
-/** Desenha a imagem preenchendo o retângulo (cover) com zoom e deslocamento (-1..1) — usado na ficha e nos cartões. */
+/** Desenha a imagem no retângulo com zoom e deslocamento (-1..1) — usado na ficha e nos cartões. Zoom 1 preenche tudo (cover) ou, com `adj.fit`, mostra a foto inteira. */
 export function drawCover(ctx, img, dx, dy, dw, dh, adj = {}) {
   const z = Math.max(1, Number(adj.z) || 1);
-  const s = Math.max(dw / img.width, dh / img.height) * z;
+  const s = Math[adj.fit ? 'min' : 'max'](dw / img.width, dh / img.height) * z;
   const w = img.width * s, h = img.height * s;
   const maxX = Math.max(0, (w - dw) / 2), maxY = Math.max(0, (h - dh) / 2);
   const ox = Math.max(-1, Math.min(1, Number(adj.x) || 0)) * maxX;

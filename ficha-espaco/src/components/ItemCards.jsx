@@ -192,7 +192,7 @@ export function useItemCards({ def, items, shown, view, canEdit, userId, setList
         </Modal>
       ) : null}
       {crop?.photo ? (
-        <Cropper src={crop.photo} adj={crop.photoAdj} hint="Arraste para mover e use o controle para dar zoom." onClose={closeCrop}
+        <Cropper whole src={crop.photo} adj={crop.photoAdj} hint="A foto aparece inteira. Use o controle para aproximar e arraste para mover." onClose={closeCrop}
           onSave={(a) => { patch(crop.id)({ photoAdj: a }); closeCrop(); }} />
       ) : null}
       {zoom ? <Lightbox src={zoom} onClose={closeZoom} /> : null}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { drawCover, loadImage, uploadPhoto } from '../lib/image.js';
+import { coverRatio, drawCover, loadImage, toWhole, uploadPhoto } from '../lib/image.js';
 import { Btn, Modal } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 
@@ -20,7 +20,7 @@ export function AdjustedPhoto({ src, adj, className = '', label = 'Foto' }) {
     if (!src) return;
     loadImage(src).then((img) => { if (!off) drawCover(ctx, img, 0, 0, W, H, adj); }).catch(() => { if (!off) setBad(true); });
     return () => { off = true; };
-  }, [src, adj?.x, adj?.y, adj?.z]);
+  }, [src, adj?.x, adj?.y, adj?.z, adj?.fit]);
   return (
     <div className={`photo ${className}`} role="img" aria-label={label}>
       <canvas ref={ref} />
@@ -29,21 +29,32 @@ export function AdjustedPhoto({ src, adj, className = '', label = 'Foto' }) {
   );
 }
 
-export function Cropper({ src, adj, onSave, onClose, hint = 'Arraste para mover e use o controle para dar zoom. Vale na ficha e nos cartões.' }) {
-  const [a, setA] = useState({ x: adj?.x || 0, y: adj?.y || 0, z: adj?.z || 1 });
+/** `whole`: o zoom começa na foto inteira (itens), e não na moldura cheia (fotos da ficha). */
+export function Cropper({ whole = false, src, adj, onSave, onClose, hint = 'Arraste para mover e use o controle para dar zoom. Vale na ficha e nos cartões.' }) {
+  const [a, setA] = useState({ x: adj?.x || 0, y: adj?.y || 0, z: adj?.z || 1, ...(adj?.fit ? { fit: true } : {}) });
   const [dim, setDim] = useState(null);
   const drag = useRef(null);
   const box = useRef(null);
-  useEffect(() => { loadImage(src).then((i) => setDim({ w: i.width, h: i.height })).catch(() => {}); }, [src]);
+  useEffect(() => { loadImage(src).then((i) => {
+    setDim({ w: i.width, h: i.height });
+    if (whole) setA((p) => toWhole(p, coverRatio(i.width, i.height, W, H)));
+  }).catch(() => {}); }, [src, whole]);
+  const maxZoom = whole && dim ? 4 * coverRatio(dim.w, dim.h, W, H) : 4;
 
-  const maxShift = () => {
+  const maxShift = (z = a.z) => {
     const el = box.current;
     if (!dim || !el) return { x: 0, y: 0 };
     const dw = el.clientWidth, dh = el.clientHeight;
-    const s = Math.max(dw / dim.w, dh / dim.h) * a.z;
+    const s = Math[a.fit ? 'min' : 'max'](dw / dim.w, dh / dim.h) * z;
     return { x: Math.max(0, (dim.w * s - dw) / 2), y: Math.max(0, (dim.h * s - dh) / 2) };
   };
   const clamp = (v) => Math.max(-1, Math.min(1, v));
+  // ao afastar, o lado que voltou a caber inteiro fica centralizado
+  const zoom = (v) => {
+    const z = Math.min(maxZoom, Math.max(1, v));
+    const m = maxShift(z);
+    setA((p) => ({ ...p, z, x: m.x ? p.x : 0, y: m.y ? p.y : 0 }));
+  };
   const down = (e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, a }; };
   const move = (e) => {
     const d = drag.current;
@@ -52,7 +63,7 @@ export function Cropper({ src, adj, onSave, onClose, hint = 'Arraste para mover 
     setA({ ...d.a, x: m.x ? clamp(d.a.x + (e.clientX - d.x) / m.x) : 0, y: m.y ? clamp(d.a.y + (e.clientY - d.y) / m.y) : 0 });
   };
   const up = () => { drag.current = null; };
-  const wheel = (e) => { e.preventDefault(); setA((p) => ({ ...p, z: Math.min(4, Math.max(1, p.z - e.deltaY * 0.002)) })); };
+  const wheel = (e) => { e.preventDefault(); zoom(a.z - e.deltaY * 0.002); };
 
   return (
     <Modal title="Ajustar foto" onClose={onClose}>
@@ -62,10 +73,10 @@ export function Cropper({ src, adj, onSave, onClose, hint = 'Arraste para mover 
       </div>
       <label className="field">
         <span className="label">Zoom</span>
-        <input type="range" min="1" max="4" step="0.01" value={a.z} onChange={(e) => setA((p) => ({ ...p, z: +e.target.value }))} />
+        <input type="range" min="1" max={maxZoom} step="0.01" value={a.z} onChange={(e) => zoom(+e.target.value)} />
       </label>
       <div className="row end">
-        <Btn onClick={() => setA({ x: 0, y: 0, z: 1 })}>Centralizar</Btn>
+        <Btn onClick={() => setA({ x: 0, y: 0, z: 1, ...(whole ? { fit: true } : {}) })}>{whole ? 'Foto inteira' : 'Centralizar'}</Btn>
         <Btn variant="primary" onClick={() => onSave(a)}>Salvar</Btn>
       </div>
     </Modal>
