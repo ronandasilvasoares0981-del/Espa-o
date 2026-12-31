@@ -64,7 +64,7 @@ export default function Home({ user, isMaster, category, onOpen, install }) {
       setMine(a); setNpcs(b); setErr('');
     } catch (e) { setErr(e.message); }
   }, [user.id]);
-  useEffect(() => { load(); return subscribe('home', [{ table: 'characters' }, { table: 'npc_shares' }], () => load()); }, [load]);
+  useEffect(() => { load(); return subscribe('home', [{ table: 'characters' }, { table: 'npc_shares' }], () => load(), { resync: load }); }, [load]);
 
   async function create(cat, name) {
     try {

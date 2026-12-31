@@ -7,7 +7,7 @@ import XpBar from './XpBar.jsx';
 import CardCanvas from './CardCanvas.jsx';
 import { Empty } from './ui.jsx';
 
-/** Ficha em modo leitura, aberta por link (sem login). Atualiza sozinha a cada 20 s. */
+/** Ficha em modo leitura, aberta por link (sem login). Atualiza sozinha a cada 5 s. */
 export default function ReadView({ token, onTheme }) {
   const [res, setRes] = useState({ loading: true });
   useEffect(() => {
@@ -21,8 +21,10 @@ export default function ReadView({ token, onTheme }) {
       } catch { if (!off) setRes((s) => (s.ok ? s : { error: true })); }
     };
     run();
-    const t = setInterval(run, 20000);
-    return () => { off = true; clearInterval(t); };
+    const look = () => { if (document.visibilityState === 'visible') run(); };
+    const t = setInterval(look, 5000);
+    document.addEventListener('visibilitychange', look);
+    return () => { off = true; clearInterval(t); document.removeEventListener('visibilitychange', look); };
   }, [token]); // eslint-disable-line
 
   if (res.loading) return <main className="page"><p className="muted pad">Carregando…</p></main>;

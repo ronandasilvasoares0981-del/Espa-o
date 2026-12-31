@@ -19,7 +19,8 @@ function PartyView({ party, user, isMaster, onBack, onDeleted }) {
   }, [party.id, toast]);
   useEffect(() => {
     load();
-    return subscribe(`party-${party.id}`, [{ table: 'party_members' }, { table: 'characters' }], () => load());
+    // o player não recebe aviso das fichas dos colegas, por isso aqui confere sempre
+    return subscribe(`party-${party.id}`, [{ table: 'party_members' }, { table: 'characters' }], () => load(), { resync: load, always: true });
   }, [party.id, load]);
   useEffect(() => { if (canManage) listInvitable().then(setOptions).catch(() => setOptions([])); }, [canManage]);
 
@@ -105,7 +106,7 @@ export default function Party({ user, isMaster }) {
       setPending(n);
     } catch (e) { toast(e.message, { tone: 'err' }); setParties((v) => v || []); }
   }, [isMaster, toast]);
-  useEffect(() => { load(); return subscribe('parties', [{ table: 'parties' }, { table: 'party_members' }], () => load()); }, [load]);
+  useEffect(() => { load(); return subscribe('parties', [{ table: 'parties' }, { table: 'party_members' }], () => load(), { resync: load }); }, [load]);
 
   async function create(e) {
     e.preventDefault();

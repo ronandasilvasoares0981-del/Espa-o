@@ -1,5 +1,6 @@
 // Acesso ao Supabase (tabelas e funções seguras).
 import { supabase } from '../supabase.js';
+import { watch } from './live.js';
 import { normalizeSheet, newSheet } from './sheet.js';
 
 const ok = ({ data, error }) => {
@@ -115,17 +116,8 @@ export const pendingNpcs = async () =>
   ok(await supabase.from('party_members').select('id,status,party_id,character_id,parties(name),characters(name,category)').eq('status', 'pending_master'));
 
 // ---------- tempo real ----------
-/** specs: [{table, filter?, event?}] → chama cb(payload) em qualquer mudança. Retorna função para cancelar. */
-export function subscribe(name, specs, cb) {
-  let ch = supabase.channel(`${name}-${Math.random().toString(36).slice(2, 8)}`);
-  specs.forEach((s) => {
-    const cfg = { event: s.event || '*', schema: 'public', table: s.table };
-    if (s.filter) cfg.filter = s.filter;
-    ch = ch.on('postgres_changes', cfg, cb);
-  });
-  ch.subscribe();
-  return () => { supabase.removeChannel(ch); };
-}
+/** Avisa em qualquer mudança nas tabelas (ver live.js). Retorna função para cancelar. */
+export const subscribe = (name, specs, cb, opts) => watch(supabase, name, specs, cb, opts);
 
 // ---------- sistema (só o mestre altera) ----------
 export const setSystem = async (id, patch) => ok(await supabase.rpc('set_system', { p_id: id, p_patch: patch }));
