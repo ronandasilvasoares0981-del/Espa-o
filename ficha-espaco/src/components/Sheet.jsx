@@ -109,7 +109,7 @@ export default function Sheet({ id, user, isMaster, install, onNav, onTheme, lef
   if (!draft) return <main className="page"><div className="card pad"><h2>Não foi possível abrir</h2><p>{error}</p><Btn onClick={() => onNav('home')}>Voltar</Btn></div></main>;
 
   const shareChar = charOverride && charOverride.id === char.id ? { ...char, ...charOverride } : char;
-  const ctx = { id, draft, userId: user.id, isMaster, canEdit, updateData: ch.updateData, update: ch.update, setSystem: ch.setSystem, runSystemRpc: ch.runSystemRpc, goto: setSec, doRoll, last, history };
+  const ctx = { id, draft, userId: user.id, isMaster, canEdit, updateData: ch.updateData, update: ch.update, setCategory: ch.setCategory, setSystem: ch.setSystem, runSystemRpc: ch.runSystemRpc, goto: setSec, doRoll, last, history };
   const cat = catInfo(draft.category);
   const errors = canEdit ? validateSheet(draft.data, draft.category) : [];
 

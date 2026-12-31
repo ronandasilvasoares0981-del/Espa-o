@@ -4,7 +4,7 @@
 // a ficha de quem está editando recebe a novidade sem perguntar nada. Para o player, o mesmo vale para as listas travadas.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCharacter, saveCharacter, setSystem as rpcSetSystem, subscribe } from './api.js';
-import { mergeLockedLists, normalizeSheet, pickProtected, samePlayerData, sameUnprotected } from './sheet.js';
+import { changeCategory, mergeLockedLists, normalizeSheet, pickProtected, samePlayerData, sameUnprotected } from './sheet.js';
 
 const CACHE_KEY = 'ficha:last';
 export const SAVE_DELAY = 700;
@@ -157,7 +157,7 @@ export function useCharacter(id, { userId, isMaster }) {
   }, [flush]);
 
   const updateData = useCallback((fn) => update((d) => ({ ...d, data: fn(d.data) })), [update]);
-  const setCategory = useCallback((category) => update((d) => ({ ...d, category, data: normalizeSheet(d.data, category) })), [update]);
+  const setCategory = useCallback((category) => update((d) => changeCategory(d, category)), [update]);
 
   // Mestre: altera barras, atributos, estados, moedas e inventário pela função segura do servidor
   const setSystem = useCallback(async (patch) => {

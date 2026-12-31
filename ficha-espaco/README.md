@@ -1,6 +1,6 @@
 # Fichas de RPG · Espaço, Xenomorfos & Aliens
 
-App web de fichas de RPG de mesa em português do Brasil. Categorias: **Humano**, **Alien**, **Predador Apex** e **Outros** (o jogador escreve a raça).
+App web de fichas de RPG de mesa em português do Brasil. Categorias: **Humano**, **Alien**, **Predador Apex** e **Outros**. A raça é escrita pelo jogador em qualquer uma.
 React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) · Vercel · PWA.
 
 ## O que tem
@@ -82,7 +82,7 @@ tests/                node --test
 
 ## Notas e decisões
 - A transliteração do nome é fonética e aproximada; o jogador pode corrigir à mão (botão “Editar” no cartão).
-- A raça só é editável em **Outros**; nas demais categorias ela vem da categoria.
+- A raça é livre em todas as categorias. Em branco, vale a raça padrão da categoria; em **Outros** não há padrão, então é obrigatório escrever.
 - Sem efeitos automáticos: tudo é número e botão manual (nada de penalidade automática).
 - Para trocar o fundo: substitua `public/space.mp4` (ideal: curto, leve e sem áudio) e `public/banner.jpg` (proporção 3:1).
 - Fontes (Inter, Orbitron e Noto Sans JP/KR/SC/Arabic) vêm do Google Fonts; sem internet o cartão usa a fonte padrão do sistema.

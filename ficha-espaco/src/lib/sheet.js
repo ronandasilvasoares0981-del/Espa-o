@@ -295,13 +295,14 @@ export const INFO_FIELDS = [
   { key: 'birthPlace', label: 'Local de nascimento' },
 ];
 
-/** Só a categoria "Outros" deixa o jogador escrever a raça; nas demais ela vem da categoria. */
-export const raceEditable = (category) => category === 'outros';
+/** A raça é livre em todas as categorias. "Outros" não tem raça padrão, então lá é obrigatório escrever. */
+export const raceRequired = (category) => category === 'outros';
 
 export const infoFieldsFor = (category) =>
-  INFO_FIELDS.map((f) => (f.key === 'race' ? { ...f, readOnly: !raceEditable(category), required: raceEditable(category), label: raceEditable(category) ? 'Raça (escreva a sua)' : 'Raça' } : f));
+  INFO_FIELDS.map((f) => (f.key === 'race' ? { ...f, required: raceRequired(category), label: 'Raça (escreva a sua)', placeholder: catInfo(category).race || 'Ex.: Mímico' } : f));
 
-export const effectiveRace = (sheet, category) => (raceEditable(category) ? sheet.info.race || '' : catInfo(category).race);
+/** Raça escrita na ficha ou, se estiver em branco, a raça padrão da categoria. */
+export const effectiveRace = (sheet, category) => (String(sheet.info.race ?? '').trim() ? sheet.info.race : catInfo(category).race);
 
 export const makeId = () =>
   (globalThis.crypto?.randomUUID?.() ?? `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
@@ -316,7 +317,7 @@ export function newSheet(category = 'humano', player = '') {
   return {
     v: 1,
     info: {
-      name: '', race: raceEditable(category) ? '' : catInfo(category).race, age: '', height: '', weight: '',
+      name: '', race: catInfo(category).race, age: '', height: '', weight: '',
       professions: '', rank: '', player, birth: '', birthPlace: '',
     },
     photos: ['', ''],
@@ -374,8 +375,14 @@ export function normalizeSheet(raw, category = 'humano') {
     out.attrMax[a.key] = Number.isFinite(m) && m > 0 ? m : 20;
   });
   delete out.conditions; // substituído pelos estados (BUFF/DEBUFF) do mestre
-  if (!raceEditable(category)) out.info.race = catInfo(category).race;
+  out.info.race = effectiveRace(out, category);
   return out;
+}
+
+/** Troca a categoria: a raça padrão acompanha a nova categoria; a raça escrita à mão fica. */
+export function changeCategory(draft, category) {
+  const race = draft.data.info.race === catInfo(draft.category).race ? '' : draft.data.info.race;
+  return { ...draft, category, data: normalizeSheet({ ...draft.data, info: { ...draft.data.info, race } }, category) };
 }
 
 /** Ajusta uma barra: atual nunca passa de 0..máximo. */
@@ -403,7 +410,7 @@ export function listCounts(sheet) {
 export function validateSheet(sheet, category) {
   const errors = [];
   if (!sheet.info.name?.trim()) errors.push('Informe o nome do personagem.');
-  if (raceEditable(category) && !sheet.info.race?.trim()) errors.push('Em "Outros", escreva a raça.');
+  if (raceRequired(category) && !sheet.info.race?.trim()) errors.push('Em "Outros", escreva a raça.');
   return errors;
 }
 
