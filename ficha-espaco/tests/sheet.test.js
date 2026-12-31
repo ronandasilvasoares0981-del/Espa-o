@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  newSheet, normalizeSheet, adjustBar, setBarMax, raceEditable, effectiveRace, validateSheet,
+  newSheet, normalizeSheet, adjustBar, setBarMax, raceRequired, changeCategory, effectiveRace, validateSheet,
   infoFieldsFor, exportSheet, parseImport, moveItem, filterItems, itemQty, setItemQty, CATEGORIES, BARS, LISTS, ATTRS,
 } from '../src/lib/sheet.js';
 
@@ -23,14 +23,27 @@ test('sem Kagune/Quinque', () => {
   assert.deepEqual(Object.keys(s.attrs), ['fisico', 'foco', 'mental']);
   assert.ok(LISTS.some((l) => l.key === 'skills') && LISTS.some((l) => l.key === 'talentos') && LISTS.some((l) => l.key === 'mutacoes'));
 });
-test('raça editável só em Outros', () => {
-  assert.equal(raceEditable('outros'), true);
-  for (const c of ['humano', 'alien', 'predador']) assert.equal(raceEditable(c), false);
+test('raça livre em todas as categorias, obrigatória só em Outros', () => {
+  assert.equal(raceRequired('outros'), true);
+  for (const c of ['humano', 'alien', 'predador']) assert.equal(raceRequired(c), false);
   const s = newSheet('outros'); s.info.race = 'Synth';
   assert.equal(effectiveRace(s, 'outros'), 'Synth');
   assert.equal(effectiveRace(newSheet('predador'), 'predador'), 'Predador Apex');
-  assert.equal(infoFieldsFor('outros').find((f) => f.key === 'race').readOnly, false);
-  assert.equal(infoFieldsFor('alien').find((f) => f.key === 'race').readOnly, true);
+  for (const c of CATEGORIES) assert.ok(!infoFieldsFor(c.id).find((f) => f.key === 'race').readOnly);
+});
+test('raça escrita à mão não se perde ao carregar; em branco volta ao padrão', () => {
+  const s = newSheet('predador'); s.info.race = 'Mímico';
+  assert.equal(normalizeSheet(s, 'predador').info.race, 'Mímico');
+  s.info.race = ' ';
+  assert.equal(normalizeSheet(s, 'predador').info.race, 'Predador Apex');
+});
+test('trocar de categoria: raça padrão acompanha, raça escrita fica', () => {
+  const data = newSheet('predador');
+  assert.equal(changeCategory({ category: 'predador', data }, 'alien').data.info.race, 'Alien');
+  assert.equal(changeCategory({ category: 'predador', data }, 'outros').data.info.race, '');
+  data.info.race = 'Mímico';
+  const d = changeCategory({ category: 'predador', data }, 'alien');
+  assert.deepEqual([d.category, d.data.info.race], ['alien', 'Mímico']);
 });
 test('validação: nome obrigatório e raça em Outros', () => {
   assert.equal(validateSheet(newSheet('humano'), 'humano').length, 1);

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { effectiveAttrs, effectiveBars, ATTRS, BAR_SPECIALS, CATEGORIES, LISTS, LOCKED_LISTS, RANKS, shownBars, stepBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
+import { effectiveAttrs, effectiveBars, ATTRS, BAR_SPECIALS, CATEGORIES, LISTS, LOCKED_LISTS, RANKS, shownBars, stepBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
 import { QUICK_DICE, attrExpr, quickExpr } from '../lib/dice.js';
 import { LANGS } from '../lib/translit.js';
 import { canvasToBlob, downloadCanvas, printCanvas } from '../lib/card.js';
@@ -169,15 +169,10 @@ export function Overview({ ctx }) {
 
 // ---------- informações pessoais ----------
 export function InfoSection({ ctx }) {
-  const { draft, canEdit, updateData, update } = ctx;
+  const { draft, canEdit, updateData, setCategory } = ctx;
   const d = draft.data;
   const fields = infoFieldsFor(draft.category);
   const setInfo = (k, v) => updateData((s) => ({ ...s, info: { ...s.info, [k]: v } }));
-  const changeCategory = (cat) => update((x) => {
-    const wasAuto = x.data.info.race === catInfo(x.category).race;
-    const info = { ...x.data.info, race: cat === 'outros' && wasAuto ? '' : x.data.info.race };
-    return { ...x, category: cat, data: normalizeSheet({ ...x.data, info }, cat) };
-  });
   return (
     <div className="card stack">
       <h3>Informações pessoais</h3>
@@ -185,15 +180,15 @@ export function InfoSection({ ctx }) {
         <span className="label">Categoria</span>
         <div className="pills pills-wrap" role="group" aria-label="Categoria da ficha">
           {CATEGORIES.map((c) => (
-            <button type="button" key={c.id} disabled={!canEdit} className={`pill${draft.category === c.id ? ' on' : ''}`} onClick={() => changeCategory(c.id)}>{c.icon} {c.label}</button>
+            <button type="button" key={c.id} disabled={!canEdit} className={`pill${draft.category === c.id ? ' on' : ''}`} onClick={() => setCategory(c.id)}>{c.icon} {c.label}</button>
           ))}
         </div>
-        {draft.category === 'outros' ? <span className="hint">Em “Outros”, escreva a sua raça no campo abaixo.</span> : null}
+        <span className="hint">A raça é livre em qualquer categoria: escreva a sua no campo abaixo.</span>
       </div>
       <div className="grid-form">
         {fields.map((f) => (
           <Field key={f.key} label={f.label + (f.required ? ' *' : '')}>
-            <input className="input" value={f.key === 'race' && f.readOnly ? catInfo(draft.category).race : d.info[f.key] || ''} readOnly={!canEdit || f.readOnly}
+            <input className="input" value={d.info[f.key] || ''} readOnly={!canEdit}
               placeholder={f.placeholder || ''} onChange={(e) => setInfo(f.key, e.target.value)} />
           </Field>
         ))}
