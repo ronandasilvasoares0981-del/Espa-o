@@ -16,7 +16,7 @@ function useAll() {
   const [all, setAll] = useState(null);
   const [err, setErr] = useState('');
   const load = useCallback(async () => { try { setAll(await listAll()); setErr(''); } catch (e) { setErr(e.message); } }, []);
-  useEffect(() => { load(); return subscribe('master-chars', [{ table: 'characters' }], () => load()); }, [load]);
+  useEffect(() => { load(); return subscribe('master-chars', [{ table: 'characters' }], () => load(), { resync: load }); }, [load]);
   return { all, setAll, err, reload: load };
 }
 

@@ -18,7 +18,7 @@ export function readCache() {
 
 export function useCharacter(id, { userId, isMaster }) {
   const [st, setSt] = useState({ loading: true, char: null, draft: null, status: 'idle', conflict: null, offline: false, error: '', notFound: false });
-  const r = useRef({ rev: 0, dirty: false, timer: null, saving: false, draft: null, conflict: null, char: null, base: null, canEdit: false });
+  const r = useRef({ rev: 0, dirty: false, timer: null, saving: false, draft: null, conflict: null, char: null, base: null, canEdit: false, sys: 0, sysRow: null });
 
   const canEdit = Boolean(st.char && !st.offline && (isMaster || (st.char.owner_id === userId && !st.char.is_npc)));
   r.current.canEdit = canEdit;
@@ -33,7 +33,7 @@ export function useCharacter(id, { userId, isMaster }) {
     c.dirty = false;
     c.conflict = null;
     cacheSheet({ id: row.id, category: row.category, name: row.name, data: row.data });
-    setSt((s) => ({ ...s, loading: false, char: c.char, draft: c.draft, conflict: null, status: 'idle', notFound: false, error: '' }));
+    setSt((s) => ({ ...s, loading: false, char: c.char, draft: c.draft, conflict: null, status: 'idle', offline: false, notFound: false, error: '' }));
   }, []);
 
   // O que vem sempre do servidor: dados do Sistema e, para o player, as listas travadas
@@ -165,11 +165,16 @@ export function useCharacter(id, { userId, isMaster }) {
     if (!c.draft) return;
     c.draft = { ...c.draft, data: { ...c.draft.data, ...patch } }; // resposta imediata na tela
     setSt((s) => ({ ...s, draft: c.draft }));
+    c.sys += 1;
     try {
       const row = await rpcSetSystem(id, patch);
-      handleRemote(row);
+      if (row && row.rev > (c.sysRow?.rev || 0)) c.sysRow = row;
     } catch (e) {
       setStatus('error', e.message || 'Falha ao alterar');
+    } finally {
+      c.sys -= 1;
+      // cliques seguidos: a resposta do primeiro não pode desfazer na tela o que os outros já mudaram
+      if (!c.sys) { const row = c.sysRow; c.sysRow = null; handleRemote(row); }
     }
   }, [id, handleRemote]);
 
@@ -182,13 +187,29 @@ export function useCharacter(id, { userId, isMaster }) {
     return out;
   }, [flush, handleRemote]);
 
-  // tempo real
+  // tempo real: o aviso é só um SINAL de que a ficha mudou. Ele pode vir sem algumas colunas,
+  // então a ficha inteira é sempre buscada de novo.
   useEffect(() => {
     if (!id) return undefined;
-    return subscribe(`char-${id}`, [{ table: 'characters', filter: `id=eq.${id}` }], (p) => {
-      if (p.eventType === 'DELETE') { setSt((s) => ({ ...s, notFound: true })); return; }
-      handleRemote(p.new);
-    });
+    const c = r.current;
+    let off = false;
+    let timer = null;
+    const later = (ms) => { clearTimeout(timer); timer = setTimeout(check, ms); };
+    async function check() {
+      if (c.saving || c.sys) { later(400); return; } // a resposta do próprio salvamento chega antes
+      try {
+        const row = await getCharacter(id);
+        if (off) return;
+        if (c.saving || c.sys) later(400);
+        else handleRemote(row);
+      } catch { /* sem conexão: a próxima conferência tenta de novo */ }
+    }
+    const stop = subscribe(`char-${id}`, [{ table: 'characters', filter: `id=eq.${id}` }], (p) => {
+      if (p.eventType === 'DELETE') { if (p.old?.id === id) setSt((s) => ({ ...s, notFound: true })); return; }
+      if (p.new?.rev && p.new.rev <= c.rev) return; // eco do que já está na tela
+      later(150);
+    }, { resync: check });
+    return () => { off = true; clearTimeout(timer); stop(); };
   }, [id, handleRemote]);
 
   // salvar ao sair da aba
